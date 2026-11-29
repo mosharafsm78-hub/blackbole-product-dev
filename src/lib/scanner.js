@@ -4,8 +4,21 @@
 // scanner when a store blocks browser requests.
 import { supabase } from './supabase'
 
-const FOOTWEAR = /(shoe|sandal|loafer|slide|slipper|boot|sneaker|mule|clog|moccasin|oxford|derby|chappal|kolhapuri|flip ?flop|espadrille|brogue|monk|heel|wedge|pump|ballerina|flat|juta|footwear|kito|keds|chelsea|sabot)/i
-const NOT_FOOTWEAR = /(sock|polish|lace only|shoe tree|insole only|bag|wallet|belt|t-?shirt|shirt|pant|perfume|cap\b)/i
+// Footwear filter: trust the store's own product type first, then the title, then tags.
+const FOOT = /\b(shoes?|sandals?|loafers?|slides?|slippers?|boots?|booties|sneakers?|mules?|clogs?|moccasins?|oxfords?|derby|derbies|chappals?|kolhapuris?|flip ?flops?|espadrilles?|brogues?|monk ?straps?|heels?|wedges?|pumps?|ballerinas?|ballet flats?|flats|juta|juttis?|khussas?|mojaris?|peshawaris?|kito|footwear|keds|chelsea|sabots?|trainers?|stilettos?|slingbacks?|mary ?janes?|slip-?ons?)\b/i
+const STRONG = /\b(shoes?|sandals?|sneakers?|slippers?|loafers?|boots?|heels?|mules?|clogs?|flats|chappals?|footwear|wedges?|pumps?|slides?|moccasins?|oxfords?|stilettos?|espadrilles?)\b/i
+const NONFOOT = /\b(toys?|dolls?|puzzles?|lego|building blocks?|jackets?|coats?|totes?|backpacks?|bags?|handbags?|clutch(es)?|wallets?|belts?|cuffs?|hoodies?|sweaters?|sweatshirts?|shirts?|t-?shirts?|tees?|tops?|kurtas?|kurtis?|dress|dresses|skirts?|trousers?|pants|jeans|bootcut|shorts|leggings?|socks?|caps?|hats?|beanies?|scarf|scarves|gloves?|perfumes?|fragrances?|candles?|mugs?|cups?|bottles?|keychains?|key ?rings?|gift ?cards?|vouchers?|watch|watches|sunglasses|jewell?ery|necklaces?|bracelets?|earrings?|polish|cleaner|brush|brushes|laces?|insoles?|shoe ?(trees?|horns?|care|cream)|dupattas?|stoles?|shawls?|blazers?|vests?|suits?|pyjamas?|pajamas?|underwear|boxers?|swimwear|shipping|protection|warranty|insurance|donation|deposit|gift ?box|cushions?|chairs?|scooters?|bikes?|cars?|accessor(y|ies)|apparel|clothing|unstitched|lawn|fabric)\b/i
+const HARD = /\b(toys?|dolls?|puzzles?|building blocks?|jackets?|coats?|totes?|backpacks?|bags?|handbags?|clutch(es)?|wallets?|belts?|socks?|polish|cleaner|brush|brushes|laces?|insoles?|shoe ?(trees?|horns?|care|cream)|gift ?cards?|shipping|protection|warranty|dupattas?|jeans|shirts?|t-?shirts?|hoodies?|sweaters?|perfumes?|scooters?|cars?)\b/i
+const isFootwear = (p) => {
+  const type = (p.product_type || '').trim(), title = p.title || ''
+  if (type && FOOT.test(type) && (STRONG.test(type) || !NONFOOT.test(type))) return !(HARD.test(title) && !STRONG.test(title))
+  if (type && NONFOOT.test(type)) return false
+  if (NONFOOT.test(title) && !STRONG.test(title)) return false
+  if (FOOT.test(title)) return true
+  const tags = (p.tags || []).join(' ')
+  return FOOT.test(tags) && !NONFOOT.test(tags.replace(/accessor(y|ies)/gi, ''))
+}
+
 const CATS = [
   [/kolhapuri/i, 'Kolhapuri'], [/clog|sabot/i, 'Clog'], [/mule|backless/i, 'Mule'],
   [/slide|slipper|flip ?flop|chappal/i, 'Slide'], [/sandal|toe ?post|thong/i, 'Sandal'],
@@ -99,7 +112,7 @@ async function woo(domain) {
 
 function toRows(items, src) {
   const now = new Date().toISOString()
-  return items.filter((p) => FOOTWEAR.test(`${p.title} ${p.product_type} ${(p.tags || []).join(' ')}`) && !NOT_FOOTWEAR.test(p.title)).map((p) => {
+  return items.filter(isFootwear).map((p) => {
     const variants = p.variants || []
     const prices = variants.map((v) => Number(v.price)).filter((n) => n > 0)
     const compares = variants.map((v) => Number(v.compare_at_price)).filter((n) => n > 0)
