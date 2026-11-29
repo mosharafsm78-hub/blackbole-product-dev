@@ -7,9 +7,9 @@ import { CATEGORIES, CONSTRUCTION_METHODS, UPPER_MATERIALS, LININGS, INSOLES, OU
 import { Page, Field, MultiPick, ChipSelect, useToast, Spinner, StatusTag } from '../components/ui'
 
 const PRICE_FIELDS = [
-  ['price_sandal_pu', 'Sandal · PU'], ['price_sandal_leather', 'Sandal · Leather'],
-  ['price_loafer_pu', 'Loafer · PU'], ['price_loafer_leather', 'Loafer · Leather'],
-  ['price_shoe_pu', 'Shoe · PU'], ['price_shoe_leather', 'Shoe · Leather'],
+  ['price_sandal_pu', 'Sandal, PU'], ['price_sandal_leather', 'Sandal, leather'],
+  ['price_loafer_pu', 'Loafer, PU'], ['price_loafer_leather', 'Loafer, leather'],
+  ['price_shoe_pu', 'Shoe, PU'], ['price_shoe_leather', 'Shoe, leather'],
 ]
 
 export default function SupplierDetail() {
@@ -53,7 +53,7 @@ export default function SupplierDetail() {
         <Link className="btn ghost sm" to="/suppliers"><ArrowLeft size={14} /> Suppliers</Link>
         <button className="btn leather" onClick={save} disabled={!dirty}><Save size={15} /> {dirty ? 'Save changes' : 'Saved'}</button>
       </>}>
-      <div className="grid" style={{ gridTemplateColumns: '1fr 340px', alignItems: 'start' }}>
+      <div className="split">
         <div className="card card-pad">
           <h3>Contact</h3>
           <div className="grid g2" style={{ gap: '0 14px' }}>
@@ -104,7 +104,7 @@ export default function SupplierDetail() {
             {avg && <p className="small">Average quote: <b>{taka(avg)}</b> across {quotes.length}</p>}
             {quotes.length === 0 && <p className="small muted">No quotes yet.</p>}
             {quotes.slice(0, 10).map((q) => (
-              <div key={q.id} className="row between small" style={{ padding: '7px 0', borderBottom: '1px solid var(--line)' }}>
+              <div key={q.id} className="row between small" style={{ padding: '7px 0', borderBottom: '1px solid var(--rule)' }}>
                 <Link to={`/models/${q.models?.id}`} style={{ fontWeight: 700 }}>{q.models?.name}</Link>
                 <span><b>{taka(q.price_per_pair)}</b> <span className="muted">{timeAgo(q.created_at)}</span></span>
               </div>
@@ -114,7 +114,7 @@ export default function SupplierDetail() {
             <h3>Assigned models</h3>
             {models.length === 0 && <p className="small muted">None yet.</p>}
             {models.map((m) => (
-              <div key={m.id} className="row between small" style={{ padding: '7px 0', borderBottom: '1px solid var(--line)' }}>
+              <div key={m.id} className="row between small" style={{ padding: '7px 0', borderBottom: '1px solid var(--rule)' }}>
                 <Link to={`/models/${m.id}`} style={{ fontWeight: 700 }}>{m.name}</Link>
                 <StatusTag status={m.status} label={statusLabel(m.status)} />
               </div>

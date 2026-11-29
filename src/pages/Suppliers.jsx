@@ -41,7 +41,7 @@ export default function Suppliers() {
             return (
               <Item key={s.id} className="card card-pad" style={{ cursor: 'pointer', opacity: s.active ? 1 : .55 }} onClick={() => nav(`/suppliers/${s.id}`)}>
                 <div className="row between">
-                  <div style={{ fontFamily: 'var(--serif)', fontSize: 28, lineHeight: 1.1 }}>{s.name}</div>
+                  <div className="wide" style={{ fontSize: 19, fontWeight: 750, lineHeight: 1.15 }}>{s.name}</div>
                   {s.quality_rating && <span className="tag amber">{'★'.repeat(s.quality_rating)}</span>}
                 </div>
                 <div className="small muted row wrap" style={{ gap: 12, margin: '6px 0 12px' }}>
@@ -52,9 +52,9 @@ export default function Suppliers() {
                 {s.strongest_in && <div className="small" style={{ marginBottom: 8 }}><b>Strongest in:</b> {s.strongest_in}</div>}
                 <div className="tags">{(s.categories || []).map((c) => <span key={c} className="tag leather">{c}</span>)}</div>
                 <div className="tags" style={{ marginTop: 6 }}>{(s.upper_materials || []).slice(0, 5).map((c) => <span key={c} className="tag">{c}</span>)}</div>
-                <div className="row between small" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-                  <span><b>{counts[s.id]?.open || 0}</b> open · {counts[s.id]?.all || 0} total models</span>
-                  <span className={filled >= 5 ? 'muted' : ''} style={filled < 5 ? { color: 'var(--red)', fontWeight: 700 } : {}}>Profile {Math.round((filled / 6) * 100)}%</span>
+                <div className="row between small" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
+                  <span><b>{counts[s.id]?.open || 0}</b> open of {counts[s.id]?.all || 0} models</span>
+                  <span className={filled >= 5 ? 'muted' : ''} style={filled < 5 ? { color: 'var(--red)', fontWeight: 700 } : {}}>Profile {Math.round((filled / 6) * 100)}% filled</span>
                 </div>
               </Item>
             )

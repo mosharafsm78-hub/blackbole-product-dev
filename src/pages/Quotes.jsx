@@ -38,7 +38,7 @@ export default function Quotes() {
             <div key={name} className="card stat">
               <div className="stat-label">{name}</div>
               <div className="stat-value" style={{ fontSize: 34 }}>{taka(v.sum / v.n)}</div>
-              <div className="stat-foot">avg of {v.n} quotes · chosen {v.chosen}×</div>
+              <div className="stat-foot">average of {v.n} quotes, chosen {v.chosen} times</div>
             </div>
           ))}
         </div>
@@ -58,7 +58,7 @@ export default function Quotes() {
                     <td><b>{taka(q.price_per_pair)}</b></td>
                     <td>{taka(q.models?.target_price)}</td>
                     <td>{q.margin === null ? '—' : <span className={`tag ${q.margin >= pricing.target_margin_pct ? 'olive' : 'red'}`}>{q.margin}%</span>}</td>
-                    <td className="small">{q.sample_charge ? taka(q.sample_charge) : '—'}{q.sample_days ? ` · ${q.sample_days}d` : ''}</td>
+                    <td className="small">{q.sample_charge ? taka(q.sample_charge) : '—'}{q.sample_days ? `, ${q.sample_days} days` : ''}</td>
                     <td className="small muted">{timeAgo(q.created_at)}</td>
                   </tr>
                 ))}

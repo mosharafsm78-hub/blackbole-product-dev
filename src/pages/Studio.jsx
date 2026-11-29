@@ -68,7 +68,7 @@ export default function Studio() {
   return (
     <Page title="Design Studio" sub="Generate unique concepts from your market research, then save the best ones to the pipeline."
       actions={<button className="btn ghost" onClick={manual}><PenLine size={16} /> Create manually</button>}>
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(280px, 360px) 1fr', alignItems: 'start' }}>
+      <div className="split-l">
         <div className="card card-pad" style={{ position: 'sticky', top: 16 }}>
           <h3>Brief</h3>
           <Field label="Category"><ChipSelect single options={CATEGORIES} value={form.category} onChange={set('category')} /></Field>
@@ -103,15 +103,15 @@ export default function Studio() {
                 Set the brief and generate. Each concept comes with materials, construction, an estimated cost and a uniqueness score against your research library.
               </motion.div>
             ) : (
-              <motion.div key="list" className="grid g2" initial="h" animate="s" variants={{ s: { transition: { staggerChildren: .08 } } }}>
+              <motion.div key="list" className="grid g2" initial="h" animate="s" variants={{ s: { transition: { staggerChildren: .12 } } }}>
                 {concepts.map((c, idx) => (
-                  <motion.div key={idx} className="card card-pad" variants={{ h: { opacity: 0, y: 18 }, s: { opacity: 1, y: 0 } }}>
+                  <motion.div key={idx} className="manila card-pad" variants={{ h: { opacity: 0, y: 18 }, s: { opacity: 1, y: 0 } }}>
                     <div className="row between" style={{ alignItems: 'flex-start' }}>
                       <div>
-                        <div className="small muted">{form.category} · {form.gender} · {form.season}</div>
-                        <div style={{ fontFamily: 'var(--serif)', fontSize: 28, lineHeight: 1.1, margin: '4px 0 8px' }}>{c.name}</div>
+                        <div className="small muted">{[form.category, form.gender, form.season].filter(Boolean).join(', ')}</div>
+                        <div className="wide" style={{ fontSize: 21, fontWeight: 750, lineHeight: 1.15, margin: '4px 0 8px', letterSpacing: '-.3px' }}>{c.name}</div>
                       </div>
-                      <div style={{ textAlign: 'center' }}><ScoreBadge score={Number(c.uniqueness_score)} /><div className="small muted" style={{ fontSize: 10 }}>unique</div></div>
+                      <div style={{ textAlign: 'right', marginRight: 18 }}><ScoreBadge score={Number(c.uniqueness_score)} /><div className="small muted">uniqueness</div></div>
                     </div>
                     <ClassTags list={c.classifications} />
                     <p style={{ lineHeight: 1.55 }}>{c.concept}</p>
@@ -127,7 +127,7 @@ export default function Studio() {
                     {c.uniqueness_notes && <p className="small muted" style={{ marginTop: 10 }}><b>Why it's different:</b> {c.uniqueness_notes}</p>}
                     <div className="row" style={{ marginTop: 14 }}>
                       {saved[idx] ? (
-                        <button className="btn ghost sm" onClick={() => nav(`/models/${saved[idx]}`)}><Check size={14} /> Saved · Open</button>
+                        <button className="btn ghost sm" onClick={() => nav(`/models/${saved[idx]}`)}><Check size={14} /> Saved, open model</button>
                       ) : <>
                         <button className="btn sm" onClick={() => saveOne(c, idx)}><Save size={14} /> Save to pipeline</button>
                         <button className="btn ghost sm" onClick={() => saveOne(c, idx, true)}>Save & open</button>

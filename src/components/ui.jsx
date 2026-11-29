@@ -28,15 +28,31 @@ export function ToastProvider({ children }) {
   )
 }
 
-/* ---------- Boot loader ---------- */
-export function Boot({ label = 'Product Development' }) {
+/* ---------- Shoe line drawing (loafer, lateral side) ---------- */
+export const SHOE_PATHS = {
+  upper: 'M22 86 Q20 60 34 52 L86 47 Q104 40 124 39 L150 39 Q172 50 198 56 L226 62 Q247 67 247 79 Q247 86 236 86 Z',
+  sole: 'M18 86 L240 86 Q246 86 246 91 L246 93 L18 93 Z',
+  heel: 'M18 93 L18 101 L64 101 L64 93',
+  collar: 'M34 52 Q60 58 86 47',
+  stitch: 'M150 44 Q176 54 204 60 Q222 64 234 72',
+  apron: 'M120 44 Q138 60 160 64 Q184 68 214 66',
+}
+export function ShoeLine({ className = '', withStitch = true }) {
   return (
-    <motion.div className="boot" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .5 } }}>
+    <svg viewBox="0 0 264 108" className={className} aria-hidden="true">
+      <path d={SHOE_PATHS.sole} /><path d={SHOE_PATHS.heel} /><path d={SHOE_PATHS.upper} /><path d={SHOE_PATHS.collar} />
+      {withStitch && <><path className="stitch" d={SHOE_PATHS.stitch} /><path className="stitch" d={SHOE_PATHS.apron} /></>}
+    </svg>
+  )
+}
+
+/* ---------- Boot loader ---------- */
+export function Boot({ label = 'Product development' }) {
+  return (
+    <motion.div className="boot" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .35 } }}>
       <div className="boot-inner">
-        <motion.div className="boot-mark" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: .6 }}>
-          Black<em>Bole</em>
-        </motion.div>
-        <div className="boot-bar"><span /></div>
+        <ShoeLine />
+        <div className="boot-mark">BlackBole</div>
         <div className="boot-sub">{label}</div>
       </div>
     </motion.div>
@@ -46,7 +62,7 @@ export function Boot({ label = 'Product Development' }) {
 /* ---------- Page wrapper with motion ---------- */
 export function Page({ title, sub, actions, children }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .35, ease: [.2, .7, .2, 1] }}>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .18 }}>
       <div className="topbar">
         <div>
           <h1 className="page-title">{title}</h1>
@@ -59,19 +75,8 @@ export function Page({ title, sub, actions, children }) {
   )
 }
 
-export const Stagger = ({ children, className = '', style }) => (
-  <motion.div className={className} style={style} initial="h" animate="s" variants={{ s: { transition: { staggerChildren: .05 } } }}>
-    {children}
-  </motion.div>
-)
-export const Item = ({ children, className = '', style, onClick, as = 'div' }) => {
-  const C = motion[as]
-  return (
-    <C className={className} style={style} onClick={onClick} variants={{ h: { opacity: 0, y: 12 }, s: { opacity: 1, y: 0, transition: { duration: .35 } } }}>
-      {children}
-    </C>
-  )
-}
+export const Stagger = ({ children, className = '', style }) => <div className={className} style={style}>{children}</div>
+export const Item = ({ children, className = '', style, onClick }) => <div className={className} style={style} onClick={onClick}>{children}</div>
 
 /* ---------- Modal ---------- */
 export function Modal({ open, onClose, title, children, footer, wide }) {
@@ -79,7 +84,7 @@ export function Modal({ open, onClose, title, children, footer, wide }) {
     <AnimatePresence>
       {open && (
         <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-          <motion.div className="modal" style={wide ? { width: 'min(1000px,100%)' } : undefined} initial={{ y: 24, scale: .97, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 16, opacity: 0 }} transition={{ type: 'spring', damping: 26, stiffness: 320 }}>
+          <motion.div className="modal" style={wide ? { width: 'min(1000px,100%)' } : undefined} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 6, opacity: 0 }} transition={{ duration: .18 }}>
             <div className="modal-head">
               <h2>{title}</h2>
               <button className="icon-btn" onClick={onClose}><X size={18} /></button>
@@ -148,16 +153,16 @@ export const Spinner = () => <span className="spin" />
 
 export function ScoreBadge({ score }) {
   if (score === null || score === undefined) return <span className="tag">—</span>
-  const c = score >= 75 ? ['var(--olive-soft)', 'var(--olive)'] : score >= 50 ? ['var(--amber-soft)', 'var(--amber)'] : ['var(--red-soft)', 'var(--red)']
-  return <span className="score" style={{ background: c[0], color: c[1] }}>{score}</span>
+  const c = score >= 75 ? ['var(--ok-soft)', 'var(--ok)'] : score >= 50 ? ['var(--warn-soft)', 'var(--warn)'] : ['var(--cut-soft)', 'var(--cut)']
+  return <span className="score" style={{ background: c[0], color: c[1] }} title="Uniqueness score out of 100">{score}</span>
 }
 
-const CLASS_COLORS = { 'Potential Hero': 'leather', 'Limited Model': 'blue', 'Bulk Production': 'olive', 'Test First': 'amber' }
+const CLASS_COLORS = { 'Potential Hero': 'pencil', 'Limited Model': 'blue', 'Bulk Production': 'olive', 'Test First': 'amber' }
 export const ClassTags = ({ list = [] }) => (
   <div className="tags">{list.map((c) => <span key={c} className={`tag ${CLASS_COLORS[c] || ''}`}>{c}</span>)}</div>
 )
 
-const STATUS_COLORS = { idea: '', approved: 'blue', sent_to_supplier: 'amber', sampling: 'amber', revision: 'red', sample_approved: 'olive', production: 'olive', launched: 'leather', dropped: 'red' }
+const STATUS_COLORS = { idea: '', approved: 'blue', sent_to_supplier: 'amber', sampling: 'amber', revision: 'red', sample_approved: 'olive', production: 'olive', launched: 'pencil', dropped: 'red' }
 export const StatusTag = ({ status, label }) => <span className={`tag ${STATUS_COLORS[status] || ''}`}>{label}</span>
 
 export const cleanSvg = (s = '') => s

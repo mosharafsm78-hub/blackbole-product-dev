@@ -8,7 +8,7 @@ import { CATEGORIES, GENDERS, SEASONS, CLASSIFICATIONS, STATUSES, statusLabel, t
 import { rankSuppliers, marginFor } from '../lib/match'
 import { Page, Field, ChipSelect, ListInput, useToast, Spinner, ScoreBadge, ClassTags, StatusTag, Svg, Modal } from '../components/ui'
 
-const TABS = ['Tech Pack', 'Sketch & Photos', 'Supplier Match', 'Quotes', 'Timeline']
+const TABS = ['Tech pack', 'Sketch and photos', 'Supplier match', 'Quotes', 'History']
 const MAT_PARTS = [['upper', 'Upper'], ['lining', 'Lining'], ['insole', 'Insole / footbed'], ['midsole', 'Midsole'], ['outsole', 'Outsole'], ['hardware', 'Hardware'], ['thread_and_trims', 'Thread & trims']]
 
 export const waNumber = (n = '') => {
@@ -200,7 +200,7 @@ export default function ModelDetail() {
   return (
     <Page
       title={m.name}
-      sub={<span className="row wrap" style={{ gap: 8 }}><span className="mono">{m.code}</span>·<span>{[m.category, m.gender, m.season].filter(Boolean).join(' · ')}</span>{assigned && <>· <b>{assigned.name}</b></>}</span>}
+      sub={<span className="row wrap" style={{ gap: 14 }}><span className="code">{m.code}</span><span>{[m.category, m.gender, m.season].filter(Boolean).join(', ')}</span>{assigned && <span>Supplier: <b>{assigned.name}</b></span>}</span>}
       actions={<>
         <Link className="btn ghost sm" to="/models"><ArrowLeft size={14} /> Pipeline</Link>
         <select className="input" style={{ width: 190 }} value={m.status} onChange={(e) => changeStatus(e.target.value)}>
@@ -217,18 +217,18 @@ export default function ModelDetail() {
         <span className="row small muted" style={{ gap: 6 }}>Uniqueness <ScoreBadge score={m.uniqueness_score} /></span>
       </div>
 
-      <div className="tabs">
+      <div className="tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t} className={`tab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
-            {t}{t === 'Quotes' && quotes.length ? ` · ${quotes.length}` : ''}
+            {t}{t === 'Quotes' && quotes.length ? ` (${quotes.length})` : ''}
             {tab === t && <motion.span layoutId="tabul" className="ul" />}
           </button>
         ))}
       </div>
 
       <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .25 }}>
-        {tab === 'Tech Pack' && (
-          <div className="grid" style={{ gridTemplateColumns: '1fr 340px', alignItems: 'start' }}>
+        {tab === 'Tech pack' && (
+          <div className="split">
             <div className="card card-pad">
               <div className="row between" style={{ marginBottom: 10 }}>
                 <h3 style={{ margin: 0 }}>Tech pack</h3>
@@ -284,7 +284,7 @@ export default function ModelDetail() {
           </div>
         )}
 
-        {tab === 'Sketch & Photos' && (
+        {tab === 'Sketch and photos' && (
           <div className="grid" style={{ gap: 16 }}>
             <div className="card card-pad">
               <div className="row between" style={{ marginBottom: 12 }}>
@@ -302,7 +302,7 @@ export default function ModelDetail() {
               <div className="grid g4">
                 {(m.images || []).map((u) => (
                   <div key={u} style={{ position: 'relative' }}>
-                    <img src={u} alt="" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />
+                    <img src={u} alt="" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--rule)' }} />
                     <button className="icon-btn" style={{ position: 'absolute', top: 6, right: 6, background: '#fff' }} onClick={() => removeImage(u)}><X size={14} /></button>
                   </div>
                 ))}
@@ -311,7 +311,7 @@ export default function ModelDetail() {
           </div>
         )}
 
-        {tab === 'Supplier Match' && (
+        {tab === 'Supplier match' && (
           <div className="card card-pad">
             <div className="row between" style={{ marginBottom: 6 }}>
               <h3 style={{ margin: 0 }}>Best suppliers for this model</h3>
@@ -324,8 +324,8 @@ export default function ModelDetail() {
               const ai = aiScores[r.supplier_id]
               return (
                 <motion.div key={r.supplier_id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * .05 }}
-                  style={{ display: 'grid', gridTemplateColumns: '60px 1fr auto', gap: 16, padding: '16px 0', borderTop: '1px solid var(--line)', alignItems: 'start' }}>
-                  <div style={{ textAlign: 'center' }}><ScoreBadge score={r.score} /><div className="small muted" style={{ fontSize: 10 }}>fit</div></div>
+                  style={{ display: 'grid', gridTemplateColumns: '60px 1fr auto', gap: 16, padding: '16px 0', borderTop: '1px solid var(--rule)', alignItems: 'start' }}>
+                  <div><ScoreBadge score={r.score} /><div className="small muted">fit</div></div>
                   <div>
                     <div className="row" style={{ gap: 8 }}>
                       <Link to={`/suppliers/${s.id}`} style={{ fontWeight: 800, fontSize: 15 }}>{s.name}</Link>
@@ -364,7 +364,7 @@ export default function ModelDetail() {
                         <td><b>{q.suppliers?.name}</b> {i === 0 && quotes.length > 1 && <span className="tag olive">Lowest</span>} {q.chosen && <span className="tag leather">Chosen</span>}</td>
                         <td><b>{taka(q.price_per_pair)}</b></td>
                         <td>{mg === null ? '—' : <span className={`tag ${mg >= pricing.target_margin_pct ? 'olive' : 'red'}`}>{mg}%</span>}</td>
-                        <td className="small">{q.sample_charge ? taka(q.sample_charge) : '—'}{q.sample_days ? ` · ${q.sample_days} days` : ''}</td>
+                        <td className="small">{q.sample_charge ? taka(q.sample_charge) : '—'}{q.sample_days ? `, ${q.sample_days} days` : ''}</td>
                         <td className="small muted">{q.notes}</td>
                         <td className="small muted">{timeAgo(q.created_at)}</td>
                         <td>{!q.chosen && <button className="btn ghost sm" onClick={() => chooseQuote(q)}>Choose</button>}</td>
@@ -377,13 +377,13 @@ export default function ModelDetail() {
           </div>
         )}
 
-        {tab === 'Timeline' && (
+        {tab === 'History' && (
           <div className="card card-pad">
             <h3>History</h3>
             {activity.length === 0 && <p className="muted small">No history yet.</p>}
             {activity.map((a) => (
-              <div key={a.id} className="row between small" style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
-                <span><b>{a.profiles?.full_name}</b> {a.action}{a.suppliers ? ` · ${a.suppliers.name}` : ''}{a.note ? ` — ${a.note}` : ''}</span>
+              <div key={a.id} className="row between small" style={{ padding: '10px 0', borderBottom: '1px solid var(--rule)' }}>
+                <span><b>{a.profiles?.full_name}</b> {a.action}{a.suppliers ? ` with ${a.suppliers.name}` : ''}{a.note ? `: ${a.note}` : ''}</span>
                 <span className="muted">{new Date(a.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
               </div>
             ))}

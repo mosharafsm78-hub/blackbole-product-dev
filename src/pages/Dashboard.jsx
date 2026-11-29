@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Sparkles, Plus, ArrowRight } from 'lucide-react'
 import { supabase, callAI } from '../lib/supabase'
 import { STATUSES, CLASSIFICATIONS, statusLabel, timeAgo } from '../lib/constants'
-import { Page, Stagger, Item, StatusTag } from '../components/ui'
+import { Page, StatusTag } from '../components/ui'
+
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 export default function Dashboard() {
   const [models, setModels] = useState([])
@@ -22,80 +23,108 @@ export default function Dashboard() {
 
   const weekAgo = Date.now() - 7 * 864e5
   const active = models.filter((m) => !['launched', 'dropped'].includes(m.status))
-  const sampling = models.filter((m) => ['sent_to_supplier', 'sampling', 'revision'].includes(m.status))
+  const withSuppliers = models.filter((m) => ['sent_to_supplier', 'sampling', 'revision'].includes(m.status))
   const launchedWeek = models.filter((m) => m.status === 'launched' && new Date(m.updated_at) > weekAgo)
-  const newWeek = models.filter((m) => new Date(m.created_at) > weekAgo)
-  const byStatus = STATUSES.filter((s) => s.key !== 'dropped').map((s) => ({ ...s, n: models.filter((m) => m.status === s.key).length }))
-  const maxN = Math.max(1, ...byStatus.map((s) => s.n))
+  const stages = STATUSES.filter((s) => s.key !== 'dropped').map((s) => ({ ...s, n: models.filter((m) => m.status === s.key).length }))
+
+  // What the team should do next, based on where things stand
+  const next = suppliers === 0 ? { text: 'Add your suppliers and what each one can make.', to: '/suppliers', cta: 'Add suppliers' }
+    : research === 0 ? { text: 'Add market research so new concepts are checked against what already sells.', to: '/research', cta: 'Add research' }
+    : active.length === 0 ? { text: 'Start this week’s models in the design studio.', to: '/studio', cta: 'Open design studio' }
+    : launchedWeek.length === 0 ? { text: 'Nothing launched yet this week. Push a sample-approved model into production.', to: '/models', cta: 'Open pipeline' }
+    : null
 
   return (
-    <Page title="Dashboard" sub="Where every new BlackBole model stands this week."
-      actions={<>
-        <Link className="btn ghost" to="/research"><Plus size={16} /> Add research</Link>
-        <Link className="btn leather" to="/studio"><Sparkles size={16} /> New concepts</Link>
-      </>}>
+    <Page title="Overview" sub={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+      actions={<Link className="btn primary" to="/studio">Start new concepts</Link>}>
       {ai && !ai.ai && (
-        <div className="notice" style={{ marginBottom: 16 }}>
-          AI generation is off until the Claude API key is added. Everything else works now. See <Link to="/settings" style={{ fontWeight: 800, textDecoration: 'underline' }}>Settings</Link>.
+        <div className="notice" style={{ marginBottom: 18 }}>
+          AI generation is off until the Claude API key is added. Research, suppliers, pipeline and quotes all work now. <Link to="/settings" style={{ fontWeight: 700, textDecoration: 'underline' }}>How to connect it</Link>
         </div>
       )}
-      <Stagger className="grid g4">
-        <Item className="card stat"><div className="stat-label">In development</div><div className="stat-value">{active.length}</div><div className="stat-foot">{newWeek.length} new this week</div></Item>
-        <Item className="card stat"><div className="stat-label">With suppliers</div><div className="stat-value">{sampling.length}</div><div className="stat-foot">Sent, sampling or revision</div></Item>
-        <Item className="card stat"><div className="stat-label">Launched this week</div><div className="stat-value">{launchedWeek.length}</div><div className="stat-foot">Goal: at least 1 every week</div></Item>
-        <Item className="card stat"><div className="stat-label">Library</div><div className="stat-value">{research}</div><div className="stat-foot">{suppliers} active suppliers</div></Item>
-      </Stagger>
 
-      <div className="grid g2" style={{ marginTop: 16 }}>
-        <div className="card card-pad">
-          <div className="row between"><h3>Pipeline</h3><Link to="/models" className="small" style={{ color: 'var(--leather)', fontWeight: 800 }}>Open board <ArrowRight size={12} /></Link></div>
-          {byStatus.map((s) => (
-            <div key={s.key} style={{ marginBottom: 10 }}>
-              <div className="row between small" style={{ marginBottom: 4 }}><b>{s.label}</b><span className="muted">{s.n}</span></div>
-              <div className="bar"><span style={{ width: `${(s.n / maxN) * 100}%`, transition: 'width .8s' }} /></div>
-            </div>
-          ))}
-        </div>
-        <div className="card card-pad">
-          <h3>Classification</h3>
-          <div className="tags" style={{ gap: 8 }}>
-            {CLASSIFICATIONS.map((c) => {
-              const n = models.filter((m) => (m.classifications || []).includes(c) && m.status !== 'dropped').length
-              return <Link key={c} to={`/models?class=${encodeURIComponent(c)}`} className="tag" style={{ padding: '7px 12px', opacity: n ? 1 : .45 }}>{c} · {n}</Link>
-            })}
-          </div>
-          <h3 style={{ marginTop: 22 }}>Recent activity</h3>
-          {activity.length === 0 && <p className="muted small">Nothing yet. Start by adding suppliers and market research.</p>}
-          {activity.map((a) => (
-            <div key={a.id} className="row between small" style={{ padding: '7px 0', borderBottom: '1px solid var(--line)' }}>
-              <span>
-                <b>{a.profiles?.full_name || 'Someone'}</b> {a.action}
-                {a.models && <> · <Link to={`/models/${a.model_id}`} style={{ color: 'var(--leather)', fontWeight: 700 }}>{a.models.name}</Link></>}
-                {a.suppliers && <> · {a.suppliers.name}</>}
-              </span>
-              <span className="muted">{timeAgo(a.created_at)}</span>
-            </div>
-          ))}
-        </div>
+      <p className="headline">
+        <b>{plural(active.length, 'model')}</b> in development, <b>{withSuppliers.length}</b> with suppliers, and <b>{launchedWeek.length}</b> launched this week against a goal of one.
+      </p>
+
+      <div className="track" style={{ marginBottom: 20 }}>
+        {stages.map((s, i) => (
+          <Link key={s.key} to="/models" className={`stage ${s.n ? 'has' : ''}`}>
+            <div className="stage-n">Stage {i + 1}</div>
+            <div className="stage-name">{s.label}</div>
+            <div className="stage-count">{s.n}</div>
+            <span className="tick" />
+          </Link>
+        ))}
       </div>
 
-      <div className="card card-pad" style={{ marginTop: 16 }}>
-        <h3>Recently updated models</h3>
-        {models.length === 0 ? <p className="muted small">No models yet. Generate concepts in the Design Studio.</p> : (
-          <table className="table">
-            <tbody>
-              {[...models].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 8).map((m) => (
-                <tr key={m.id}>
-                  <td className="mono muted">{m.code}</td>
-                  <td><Link to={`/models/${m.id}`} style={{ fontWeight: 800 }}>{m.name}</Link></td>
-                  <td>{m.category}</td>
-                  <td><StatusTag status={m.status} label={statusLabel(m.status)} /></td>
-                  <td className="muted small">{timeAgo(m.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      {next && (
+        <div className="card card-pad row between wrap" style={{ marginBottom: 20, borderLeft: '3px solid var(--pencil)' }}>
+          <span style={{ fontWeight: 600 }}>{next.text}</span>
+          <Link className="btn ghost sm" to={next.to}>{next.cta}</Link>
+        </div>
+      )}
+
+      <div className="split">
+        <div className="card">
+          <div className="card-pad" style={{ paddingBottom: 0 }}><h3>Recently updated models</h3></div>
+          {models.length === 0 ? <p className="muted small card-pad" style={{ marginTop: 0 }}>No models yet.</p> : (
+            <table className="table">
+              <thead><tr><th>Code</th><th>Model</th><th>Category</th><th>Stage</th><th>Updated</th></tr></thead>
+              <tbody>
+                {[...models].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 10).map((m) => (
+                  <tr key={m.id}>
+                    <td className="code">{m.code}</td>
+                    <td><Link to={`/models/${m.id}`} style={{ fontWeight: 650 }}>{m.name}</Link></td>
+                    <td>{m.category}</td>
+                    <td><StatusTag status={m.status} label={statusLabel(m.status)} /></td>
+                    <td className="small muted">{timeAgo(m.updated_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="grid" style={{ gap: 16 }}>
+          <div className="card card-pad">
+            <h3>Library and suppliers</h3>
+            <dl className="kv">
+              <dt>Research entries</dt><dd><Link to="/research" style={{ fontWeight: 650 }}>{research}</Link></dd>
+              <dt>Active suppliers</dt><dd><Link to="/suppliers" style={{ fontWeight: 650 }}>{suppliers}</Link></dd>
+            </dl>
+          </div>
+          <div className="card card-pad">
+            <h3>By classification</h3>
+            <ul className="log">
+              {CLASSIFICATIONS.map((c) => {
+                const n = models.filter((m) => (m.classifications || []).includes(c) && m.status !== 'dropped').length
+                return (
+                  <li key={c} style={{ opacity: n ? 1 : .5 }}>
+                    <Link to={`/models?class=${encodeURIComponent(c)}`}>{c}</Link><span style={{ fontWeight: 650 }}>{n}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+          <div className="card card-pad">
+            <h3>Activity</h3>
+            {activity.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Changes by the team will show here.</p> : (
+              <ul className="log">
+                {activity.map((a) => (
+                  <li key={a.id}>
+                    <span>
+                      {a.profiles?.full_name || 'Someone'} {a.action}
+                      {a.models && <> on <Link to={`/models/${a.model_id}`} style={{ color: 'var(--pencil)', fontWeight: 600 }}>{a.models.name}</Link></>}
+                      {a.suppliers && <> with {a.suppliers.name}</>}
+                    </span>
+                    <span className="muted small">{timeAgo(a.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </div>
     </Page>
   )

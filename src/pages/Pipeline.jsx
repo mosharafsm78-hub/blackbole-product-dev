@@ -34,7 +34,7 @@ export default function Pipeline() {
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div className="row wrap" style={{ gap: 10 }}>
           <div style={{ position: 'relative', flex: '1 1 220px' }}>
-            <Search size={15} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--ink-3)' }} />
+            <Search size={15} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--ink-3)' }} />
             <input className="input" style={{ paddingLeft: 34 }} placeholder="Search name or code" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <select className="input" style={{ width: 170 }} value={cat} onChange={(e) => setCat(e.target.value)}>
@@ -59,13 +59,13 @@ export default function Pipeline() {
               <div key={s.key} className="col">
                 <div className="col-head">{s.label}<span>{list.length}</span></div>
                 {list.map((m) => (
-                  <Link key={m.id} to={`/models/${m.id}`} className="mcard">
+                  <Link key={m.id} to={`/models/${m.id}`} className="mcard manila">
                     <div className="mcard-thumb">
                       {m.images?.[0] ? <img src={m.images[0]} alt="" /> : m.sketch_svg ? <Svg markup={m.sketch_svg} className="" /> : <span className="small muted">No sketch yet</span>}
                     </div>
-                    <div className="row between"><span className="mono muted">{m.code}</span><ScoreBadge score={m.uniqueness_score} /></div>
+                    <div className="row between"><span className="code">{m.code}</span><span style={{ marginRight: 16 }}><ScoreBadge score={m.uniqueness_score} /></span></div>
                     <div className="mcard-name">{m.name}</div>
-                    <div className="small muted" style={{ marginBottom: 6 }}>{[m.category, m.gender, m.suppliers?.name].filter(Boolean).join(' · ')}</div>
+                    <div className="small muted" style={{ marginBottom: 6 }}>{[m.category, m.gender, m.suppliers?.name].filter(Boolean).join(', ')}</div>
                     <ClassTags list={m.classifications} />
                   </Link>
                 ))}
@@ -80,7 +80,7 @@ export default function Pipeline() {
             <tbody>
               {shown.filter((m) => showDropped || m.status !== 'dropped').map((m) => (
                 <tr key={m.id} className="click" onClick={() => nav(`/models/${m.id}`)}>
-                  <td className="mono muted">{m.code}</td>
+                  <td className="code">{m.code}</td>
                   <td><b>{m.name}</b></td>
                   <td>{m.category}</td>
                   <td><StatusTag status={m.status} label={statusLabel(m.status)} /></td>

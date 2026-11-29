@@ -63,7 +63,7 @@ export default function Research() {
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div className="row wrap" style={{ gap: 10 }}>
           <div style={{ position: 'relative', flex: '1 1 240px' }}>
-            <Search size={15} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--ink-3)' }} />
+            <Search size={15} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--ink-3)' }} />
             <input className="input" style={{ paddingLeft: 34 }} placeholder="Search title, brand, material…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <select className="input" style={{ width: 180 }} value={cat} onChange={(e) => setCat(e.target.value)}>
@@ -71,10 +71,10 @@ export default function Research() {
           </select>
         </div>
         <div className="chips" style={{ marginTop: 12 }}>
-          <button className={`chip ${!kind ? 'on' : ''}`} onClick={() => setKind('')}>All · {items.length}</button>
+          <button className={`chip ${!kind ? 'on' : ''}`} onClick={() => setKind('')}>All ({items.length})</button>
           {RESEARCH_KINDS.map((k) => (
             <button key={k.key} className={`chip ${kind === k.key ? 'on' : ''}`} onClick={() => setKind(k.key)}>
-              {k.label} · {items.filter((i) => i.kind === k.key).length}
+              {k.label} ({items.filter((i) => i.kind === k.key).length})
             </button>
           ))}
         </div>
@@ -82,23 +82,23 @@ export default function Research() {
 
       {loading ? <div className="empty"><Spinner /></div> : shown.length === 0 ? (
         <div className="card empty">
-          <span className="serif">Your library is empty</span>
+          <span className="serif">The library is empty</span>
           Add competitor products, season best-sellers, global trends and your own past models.<br />The more you add, the more unique the concepts get.
         </div>
       ) : (
         <Stagger className="grid g3">
           {shown.map((i) => (
-            <Item key={i.id} className="card" style={{ overflow: 'hidden', cursor: 'pointer' }} onClick={() => setEdit({ ...blank, ...i, price: i.price ?? '' })}>
+            <Item key={i.id} className="manila" style={{ overflow: 'hidden', cursor: 'pointer' }} onClick={() => setEdit({ ...blank, ...i, price: i.price ?? '' })}>
               {i.image_url
-                ? <div style={{ height: 170, background: `#fff url(${i.image_url}) center/contain no-repeat`, borderBottom: '1px solid var(--line)' }} />
-                : <div style={{ height: 8, background: 'var(--leather-soft)' }} />}
+                ? <div style={{ height: 170, background: `#fff url(${i.image_url}) center/contain no-repeat`, borderBottom: '1px solid var(--manila-edge)' }} />
+                : null}
               <div className="card-pad">
                 <div className="row between">
                   <span className="tag leather">{kindLabel(i.kind)}</span>
                   {i.price && <b className="small">{taka(i.price)}</b>}
                 </div>
-                <div style={{ fontWeight: 800, fontSize: 15, margin: '10px 0 4px' }}>{i.title}</div>
-                <div className="small muted">{[i.brand, i.category, i.gender, i.season].filter(Boolean).join(' · ')}</div>
+                <div style={{ fontWeight: 700, fontSize: 15, margin: '10px 0 4px', fontVariationSettings: "'wdth' 108" }}>{i.title}</div>
+                <div className="small muted">{[i.brand, i.category, i.gender, i.season].filter(Boolean).join(', ')}</div>
                 {i.materials && <div className="small" style={{ marginTop: 8 }}><b>Materials:</b> {i.materials}</div>}
                 {i.sales_signal && <div className="small" style={{ marginTop: 4 }}><b>Sales signal:</b> {i.sales_signal}</div>}
                 {i.description && <p className="small muted" style={{ margin: '8px 0 0', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.description}</p>}

@@ -8,9 +8,9 @@ export default function TechSheet({ m }) {
     <div className="sheet">
       <div className="row between" style={{ alignItems: 'flex-end', borderBottom: '2px solid var(--ink)', paddingBottom: 14 }}>
         <div>
-          <div className="brand-sub" style={{ color: 'var(--leather)' }}>BlackBole · Tech Pack</div>
+          <div className="brand-sub">BlackBole tech pack</div>
           <h1>{m.name}</h1>
-          <div className="muted">{[m.code, m.category, m.gender, m.season].filter(Boolean).join(' · ')}</div>
+          <div className="muted">{[m.code, m.category, m.gender, m.season].filter(Boolean).join(', ')}</div>
         </div>
         <div className="small muted" style={{ textAlign: 'right' }}>Updated<br />{new Date(m.updated_at).toLocaleDateString('en-GB')}</div>
       </div>
@@ -44,10 +44,10 @@ export default function TechSheet({ m }) {
 
       {m.images?.length > 0 && (
         <div className="sec"><h4>Reference photos</h4>
-          <div className="grid g3">{m.images.map((u) => <img key={u} src={u} alt="" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--line)' }} />)}</div>
+          <div className="grid g3">{m.images.map((u) => <img key={u} src={u} alt="" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--rule)' }} />)}</div>
         </div>
       )}
-      <p className="small muted" style={{ marginTop: 30, borderTop: '1px solid var(--line)', paddingTop: 10 }}>Confidential BlackBole design. Not to be produced or shared for any other brand.</p>
+      <p className="small muted" style={{ marginTop: 30, borderTop: '1px solid var(--rule)', paddingTop: 10 }}>Confidential BlackBole design. Not to be produced or shared for any other brand.</p>
     </div>
   )
 }
