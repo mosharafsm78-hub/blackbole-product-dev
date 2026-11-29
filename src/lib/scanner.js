@@ -27,7 +27,7 @@ const SPEC_KEYS = [
   ['colour', /\b(colou?r)\s*[:\-–]\s*([^\n|;•]{2,30})/i],
 ]
 
-const strip = (h = '') => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&amp;/g, ' ').replace(/\s+/g, ' ').trim()
+const strip = (h) => (h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&amp;/g, ' ').replace(/\s+/g, ' ').trim()
 const category = (t) => (CATS.find(([re]) => re.test(t)) || [null, 'Other'])[1]
 function gender(t) {
   if (/\b(women|woman|ladies|lady|girl|female)/i.test(t)) return 'Women'
@@ -41,7 +41,7 @@ function materials(t) {
   return [...new Set(MATS.filter((m) => low.includes(m.length <= 3 ? ` ${m} ` : m)))].slice(0, 6).join(', ') || null
 }
 function extractSpec(html = '', tags = []) {
-  const text = html.replace(/<\s*(br|\/p|\/li|\/div|\/tr|\/h\d)[^>]*>/gi, '\n').replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ': ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&amp;/g, ' ').replace(/[ \t]+/g, ' ') + '\n' + tags.join('\n')
+  const text = (html || '').replace(/<\s*(br|\/p|\/li|\/div|\/tr|\/h\d)[^>]*>/gi, '\n').replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ': ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&amp;/g, ' ').replace(/[ \t]+/g, ' ') + '\n' + tags.join('\n')
   const spec = {}
   for (const [k, re] of SPEC_KEYS) { const m = text.match(re); if (m) spec[k] = m[2].trim().replace(/\s+/g, ' ').replace(/[.,]$/, '') }
   return spec
