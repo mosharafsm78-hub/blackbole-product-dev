@@ -13,10 +13,10 @@ const cors = {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
 // Footwear filter: trust the store's own product type first, then the title, then tags.
-const FOOT = /(shoes?|sandals?|loafers?|slides?|slippers?|boots?|booties|sneakers?|mules?|clogs?|moccasins?|oxfords?|derby|derbies|chappals?|kolhapuris?|flip ?flops?|espadrilles?|brogues?|monk ?straps?|heels?|wedges?|pumps?|ballerinas?|ballet flats?|flats|juta|juttis?|khussas?|mojaris?|peshawaris?|kito|footwear|keds|chelsea|sabots?|trainers?|stilettos?|slingbacks?|mary ?janes?|slip-?ons?)/i
-const STRONG = /(shoes?|sandals?|sneakers?|slippers?|loafers?|boots?|heels?|mules?|clogs?|flats|chappals?|footwear|wedges?|pumps?|slides?|moccasins?|oxfords?|stilettos?|espadrilles?)/i
-const NONFOOT = /(toys?|dolls?|puzzles?|lego|building blocks?|jackets?|coats?|totes?|backpacks?|bags?|handbags?|clutch(es)?|wallets?|belts?|cuffs?|hoodies?|sweaters?|sweatshirts?|shirts?|t-?shirts?|tees?|tops?|kurtas?|kurtis?|dress|dresses|skirts?|trousers?|pants|jeans|bootcut|shorts|leggings?|socks?|caps?|hats?|beanies?|scarf|scarves|gloves?|perfumes?|fragrances?|candles?|mugs?|cups?|bottles?|keychains?|key ?rings?|gift ?cards?|vouchers?|watch|watches|sunglasses|jewell?ery|necklaces?|bracelets?|earrings?|polish|cleaner|brush|brushes|laces?|insoles?|shoe ?(trees?|horns?|care|cream)|dupattas?|stoles?|shawls?|blazers?|vests?|suits?|pyjamas?|pajamas?|underwear|boxers?|swimwear|shipping|protection|warranty|insurance|donation|deposit|gift ?box|cushions?|chairs?|scooters?|bikes?|cars?|accessor(y|ies)|apparel|clothing|unstitched|lawn|fabric)/i
-const HARD = /(toys?|dolls?|puzzles?|building blocks?|jackets?|coats?|totes?|backpacks?|bags?|handbags?|clutch(es)?|wallets?|belts?|socks?|polish|cleaner|brush|brushes|laces?|insoles?|shoe ?(trees?|horns?|care|cream)|gift ?cards?|shipping|protection|warranty|dupattas?|jeans|shirts?|t-?shirts?|hoodies?|sweaters?|perfumes?|scooters?|cars?)/i
+const FOOT = /\b(shoes?|sandals?|loafers?|slides?|slippers?|boots?|booties|sneakers?|mules?|clogs?|moccasins?|oxfords?|derby|derbies|chappals?|kolhapuris?|flip ?flops?|espadrilles?|brogues?|monk ?straps?|heels?|wedges?|pumps?|ballerinas?|ballet flats?|flats|juta|juttis?|khussas?|mojaris?|peshawaris?|kito|footwear|keds|chelsea|sabots?|trainers?|stilettos?|slingbacks?|mary ?janes?|slip-?ons?)\b/i
+const STRONG = /\b(shoes?|sandals?|sneakers?|slippers?|loafers?|boots?|heels?|mules?|clogs?|flats|chappals?|footwear|wedges?|pumps?|slides?|moccasins?|oxfords?|stilettos?|espadrilles?)\b/i
+const NONFOOT = /\b(toys?|dolls?|puzzles?|lego|building blocks?|jackets?|coats?|totes?|backpacks?|bags?|handbags?|clutch(es)?|wallets?|belts?|cuffs?|hoodies?|sweaters?|sweatshirts?|shirts?|t-?shirts?|tees?|tops?|kurtas?|kurtis?|dress|dresses|skirts?|trousers?|pants|jeans|bootcut|shorts|leggings?|socks?|caps?|hats?|beanies?|scarf|scarves|gloves?|perfumes?|fragrances?|candles?|mugs?|cups?|bottles?|keychains?|key ?rings?|gift ?cards?|vouchers?|watch|watches|sunglasses|jewell?ery|necklaces?|bracelets?|earrings?|polish|cleaner|brush|brushes|laces?|insoles?|shoe ?(trees?|horns?|care|cream)|dupattas?|stoles?|shawls?|blazers?|vests?|suits?|pyjamas?|pajamas?|underwear|boxers?|swimwear|shipping|protection|warranty|insurance|donation|deposit|gift ?box|cushions?|chairs?|scooters?|bikes?|cars?|accessor(y|ies)|apparel|clothing|unstitched|lawn|fabric)\b/i
+const HARD = /\b(toys?|dolls?|puzzles?|building blocks?|jackets?|coats?|totes?|backpacks?|bags?|handbags?|clutch(es)?|wallets?|belts?|socks?|polish|cleaner|brush|brushes|laces?|insoles?|shoe ?(trees?|horns?|care|cream)|gift ?cards?|shipping|protection|warranty|dupattas?|jeans|shirts?|t-?shirts?|hoodies?|sweaters?|perfumes?|scooters?|cars?)\b/i
 const isFootwear = (p: any) => {
   const type = (p.product_type || '').trim(), title = p.title || ''
   if (type && FOOT.test(type) && (STRONG.test(type) || !NONFOOT.test(type))) return !(HARD.test(title) && !STRONG.test(title))
@@ -38,7 +38,7 @@ const CATS: [RegExp, string][] = [
 ];
 const MATS = ["genuine leather", "cow leather", "goat leather", "leather", "suede", "nubuck", "patent", "pu", "synthetic", "microfiber", "canvas", "mesh", "knit", "rubber", "tpr", "eva", "phylon", "crepe", "cork", "pvc", "memory foam", "latex"];
 
-const strip = (h = "") => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;/g, " ").replace(/\s+/g, " ").trim();
+const strip = (h: string | null) => (h || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;/g, " ").replace(/\s+/g, " ").trim();
 function category(t: string) { for (const [re, c] of CATS) if (re.test(t)) return c; return "Other"; }
 function gender(t: string) {
   if (/\b(women|woman|ladies|lady|girl|female)/i.test(t)) return "Women";
@@ -66,9 +66,9 @@ const SPEC_KEYS: [string, RegExp][] = [
   ["heel", /\b(heel height|heel)\s*[:\-–]\s*([^\n|;•]{1,30})/i],
   ["colour", /\b(colou?r)\s*[:\-–]\s*([^\n|;•]{2,30})/i],
 ];
-function specLines(html = "") {
+function specLines(html: string | null) {
   // keep line breaks so each spec line is separate
-  return html.replace(/<\s*(br|\/p|\/li|\/div|\/tr|\/h\d)[^>]*>/gi, "\n").replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ": ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;/g, " ").replace(/[ \t]+/g, " ");
+  return (html || "").replace(/<\s*(br|\/p|\/li|\/div|\/tr|\/h\d)[^>]*>/gi, "\n").replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ": ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;/g, " ").replace(/[ \t]+/g, " ");
 }
 function extractSpec(html: string, tags: string[]) {
   const text = specLines(html) + "\n" + tags.join("\n");
@@ -138,7 +138,8 @@ async function scanStore(supabase: any, src: any) {
     items = woo; platform = "woocommerce";
   }
   if (platform === "shopify") {
-  for (let page = 1; page <= 10; page++) {
+  const maxPages = src.region && src.region !== "Bangladesh" ? 4 : 10;
+  for (let page = 1; page <= maxPages; page++) {
     const r: any = await getJson(`https://${src.domain}/products.json?limit=250&page=${page}`);
     if (!r.ok) break;
     const products = r.data.products || [];
@@ -163,11 +164,12 @@ async function scanStore(supabase: any, src: any) {
     const mats = materials(hay);
     const signals = [];
     if (!anyAvail) signals.push("Sold out on all sizes");
-    if (compare && price && compare > price) signals.push(`Discounted ${Math.round((1 - price / compare) * 100)}% from Tk ${compare}`);
+    if (compare && price && compare > price) signals.push(`Discounted ${Math.round((1 - price / compare) * 100)}% from ${src.currency && src.currency !== "BDT" ? src.currency + " " : "Tk "}${compare}`);
     if (p.published_at) signals.push(`Listed ${p.published_at.slice(0, 10)}`);
     return {
       ext_id: `${src.domain}:${p.id}`,
-      kind: src.is_own ? "own_model" : "competitor_product",
+      kind: src.is_own ? "own_model" : (src.region && src.region !== "Bangladesh") ? "foreign_product" : "competitor_product",
+      region: src.region || "Bangladesh", currency: src.currency || "BDT",
       title: p.title?.slice(0, 200),
       brand: src.brand,
       category: category(`${p.product_type} ${p.title} ${(p.tags || []).join(" ")}`),
@@ -177,7 +179,7 @@ async function scanStore(supabase: any, src: any) {
       in_stock: anyAvail,
       materials: [spec.upper && `Upper ${spec.upper}`, spec.outsole && `Sole ${spec.outsole}`].filter(Boolean).join("; ") || mats,
       spec,
-      quality_tier: tierOf(spec, mats, price),
+      quality_tier: tierOf(spec, mats, (src.currency || "BDT") === "BDT" ? price : null),
       description: [desc, sizes ? `Sizes/options: ${sizes}` : ""].filter(Boolean).join(" ").slice(0, 900),
       sales_signal: signals.join(". ") || null,
       image_url: p.images?.[0]?.src ?? null,
