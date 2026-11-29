@@ -1,4 +1,4 @@
-import { MarketFit } from './Studio'
+import { MarketFit, Costing } from './Studio'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -252,6 +252,7 @@ export default function ModelDetail() {
                 </div>
               </div>
               <MarketFit fit={m.market_fit} cost={m.estimated_cost} price={m.target_price} />
+              <Costing c={m.costing} />
               <Field label="Model name"><input className="input" value={m.name || ''} onChange={(e) => set('name', e.target.value)} /></Field>
               <Field label="Concept"><textarea className="input" value={m.concept || ''} onChange={(e) => set('concept', e.target.value)} /></Field>
               <Field label="Design story / who it's for"><textarea className="input" value={m.design_story || ''} onChange={(e) => set('design_story', e.target.value)} /></Field>

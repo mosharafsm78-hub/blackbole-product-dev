@@ -52,6 +52,28 @@ export function modelRowFromConcept(c, form, userId) {
   }
 }
 
+export function Costing({ c }) {
+  if (!c) return null
+  const tk = (n) => `Tk ${Number(n).toLocaleString('en-IN')}`
+  return (
+    <div style={{ margin: '0 0 12px', padding: '10px 12px', background: 'var(--manila)', border: '1px solid var(--line)', borderRadius: 4 }}>
+      <div className="small" style={{ fontWeight: 700, marginBottom: 6 }}>Costing and price</div>
+      <table className="table small" style={{ margin: 0 }}>
+        <tbody>
+          {(c.breakdown || []).map(([k, v]) => <tr key={k}><td>{k}</td><td style={{ textAlign: 'right' }}>{tk(v)}</td></tr>)}
+          <tr><td><b>Estimated factory cost</b></td><td style={{ textAlign: 'right' }}><b>{tk(c.estimated_cost)}</b></td></tr>
+          <tr><td>Target quote from supplier</td><td style={{ textAlign: 'right' }}>{tk(c.target_quote)}</td></tr>
+          <tr><td>Highest supplier price we can accept</td><td style={{ textAlign: 'right', color: 'var(--cut)' }}><b>{tk(c.max_accept)}</b></td></tr>
+          <tr><td><b>Selling price</b></td><td style={{ textAlign: 'right' }}><b>{tk(c.selling_price)}</b></td></tr>
+          <tr><td>Launch offer price</td><td style={{ textAlign: 'right' }}>{tk(c.launch_price)}</td></tr>
+          <tr><td>Profit per pair (after Tk {c.overhead} overhead)</td><td style={{ textAlign: 'right' }}>{tk(c.profit_per_pair)} ({c.margin_pct}%)</td></tr>
+        </tbody>
+      </table>
+      {c.note && <div className="small muted" style={{ marginTop: 6 }}>{c.note}</div>}
+    </div>
+  )
+}
+
 export function MarketFit({ fit, cost, price }) {
   if (!fit) return null
   const profit = price && cost ? Number(price) - Number(cost) - 150 : null
