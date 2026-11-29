@@ -16,10 +16,10 @@ export default function Login() {
     setBusy(true); setMsg(null)
     const res = mode === 'in'
       ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } })
+      : await supabase.auth.signUp({ email, password, options: { data: { full_name: name }, emailRedirectTo: window.location.origin } })
     setBusy(false)
     if (res.error) return setMsg({ t: 'err', m: res.error.message })
-    if (mode === 'up' && !res.data.session) setMsg({ t: 'ok', m: 'Account created. Check your email to confirm, then sign in.' })
+    if (mode === 'up' && !res.data.session) setMsg({ t: 'ok', m: 'Account created. Open the confirmation email and click the link, then come back here and sign in. (If the link opens a blank page, that is fine — your email is still confirmed.)' })
   }
 
   return (
