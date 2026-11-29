@@ -1,5 +1,4 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { AnimatePresence } from 'framer-motion'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 
@@ -40,11 +39,7 @@ export default function Layout() {
         </div>
       </aside>
       <main className="main">
-        <AnimatePresence mode="wait">
-          <div key={loc.pathname.split('/').slice(0, 3).join('/')}>
-            <Outlet />
-          </div>
-        </AnimatePresence>
+        <Outlet />
       </main>
     </div>
   )

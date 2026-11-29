@@ -62,7 +62,7 @@ export function Boot({ label = 'Product development' }) {
 /* ---------- Page wrapper with motion ---------- */
 export function Page({ title, sub, actions, children }) {
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .18 }}>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .18 }}>
       <div className="topbar">
         <div>
           <h1 className="page-title">{title}</h1>
