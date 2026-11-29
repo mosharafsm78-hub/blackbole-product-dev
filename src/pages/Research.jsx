@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, Search, Trash2, ImagePlus, ExternalLink, RefreshCw } from 'lucide-react'
 import { supabase, uploadImage, logActivity } from '../lib/supabase'
+import { scanSource } from '../lib/scanner'
 import { useAuth } from '../lib/auth'
 import { RESEARCH_KINDS, kindLabel, CATEGORIES, GENDERS, SEASONS, COMPETITORS, taka, timeAgo } from '../lib/constants'
 import { Page, Modal, Field, ChipSelect, useToast, Spinner } from '../components/ui'
@@ -24,10 +25,11 @@ function Scanner({ onDone }) {
     for (let i = 0; i < list.length; i++) {
       setProgress(`${i + 1} of ${list.length}: ${list[i].brand}`)
       try {
-        const { data } = await supabase.functions.invoke('scan', { body: { source_id: list[i].id } })
-        const r = data?.results?.[0]
-        if (r && !r.error) { found += r.footwear; okStores++ }
-      } catch { /* keep going */ }
+        const r = await scanSource(list[i])
+        found += r.footwear; okStores++
+      } catch (e) {
+        await supabase.from('scan_sources').update({ last_scan: new Date().toISOString(), last_error: e.message }).eq('id', list[i].id)
+      }
     }
     toast(`Scan finished: ${found.toLocaleString()} footwear products from ${okStores} stores`)
     logActivity('ran the market scanner')
@@ -72,7 +74,7 @@ function Scanner({ onDone }) {
         <input className="input" style={{ width: 240 }} placeholder="Store address, e.g. brandname.com" value={add.domain} onChange={(e) => setAdd({ ...add, domain: e.target.value })} />
         <input className="input" style={{ width: 180 }} placeholder="Brand name" value={add.brand} onChange={(e) => setAdd({ ...add, brand: e.target.value })} />
         <button className="btn ghost sm" onClick={addSource}><Plus size={14} /> Add store</button>
-        <span className="small muted">Works with stores built on Shopify.</span>
+        <span className="small muted">Works with stores built on Shopify or WooCommerce.</span>
       </div>
     </div>
   )
