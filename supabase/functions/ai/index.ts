@@ -63,6 +63,7 @@ const MODEL_FIELDS = `{
   "closest_existing": ["the 2-3 most similar products already sold in Bangladesh (brand + product)"],
   "foreign_inspiration": "which foreign trend signal inspired it (brand, region, product) and what BlackBole changed, or empty if none",
   "difference": "exactly what is different from those closest products",
+  "market_fit": {"age_range": "e.g. 22-38", "customer": "who exactly buys it (job, lifestyle, income level, city)", "purpose": "the main job this shoe does for them", "occasions": ["specific occasions"], "styling": "what they wear it with", "why_people_love_it": "the emotional and practical reason it will be popular"},
   "uniqueness_score": 0,
   "uniqueness_notes": "short summary of closest products and the difference",
   "classifications": ["Potential Hero" | "Limited Model" | "Bulk Production" | "Test First" | "Winter Collection" | "Summer Collection" | "Monsoon Collection" | "Eid Collection" | "Wedding Collection" | "Puja Collection" | "Core Line" | "Premium Line"]
@@ -74,6 +75,7 @@ const RUBRIC = `Score each criterion 0-10, strictly. 10 is rare.
 - feasibility: can BlackBole's suppliers make it with their listed methods and materials, at the stated cost, without exotic tooling?
 - margin: at the target price, is the estimated cost realistic and the margin at or above target?
 - wearability: comfortable and practical for Bangladeshi heat, rain and roads; easy to style with what people wear (panjabi, shirts, jeans, saree, kurti).
+- popularity and fit: is the target customer (age, lifestyle) clearly defined, and is the purpose real for them? Fold this into demand and wearability.
 - hero: overall, could this become a best-seller that defines BlackBole for a season?
 A concept PASSES only if every criterion is at least 6 AND the total is at least 42 out of 60. Be harsh: most first ideas should fail.`;
 
@@ -133,14 +135,14 @@ Deno.serve(async (req) => {
     if (action === "generate_concepts") {
       const { category, gender, season, price_min, price_max, brief, count = 4 } = body;
       const ctx = await context(supabase, category);
-      const candidates = Math.min(8, Number(count) + 3);
+      const candidates = Math.min(6, Number(count) + 2);
       const briefText = `${category} for ${gender || "any"}, ${season || "any season"}, retail Tk ${price_min || "?"}-${price_max || "?"}. Team direction: ${brief || "none"}.`;
 
       // Stage 1: generate more candidates than needed (stage 2 is the "critique_concepts" action)
       const genText = await claude(`Design ${candidates} new BlackBole ${category} concepts. ${briefText}
 Target margin ${ctx.margin}% after Tk ${ctx.overhead} overhead per pair, so estimated factory cost must leave that margin at the target price.
 
-Before designing, study the market data: which price bands are crowded, what sells out, which materials everyone uses, what the newest listings are, and what BlackBole already sells. Find the GAPS — things customers clearly want that nobody in Bangladesh offers well — and design into those gaps. Every concept must be meaningfully different from each other.
+Before designing, study the market data: which price bands are crowded, what sells out, which materials everyone uses, what the newest listings are, and what BlackBole already sells. Find the GAPS — things customers clearly want that nobody in Bangladesh offers well — and design into those gaps. Every concept must be meaningfully different from each other. Every concept must be UNIQUE (nothing like it sold in Bangladesh), PROFITABLE (at or above target margin) and POPULAR (clear evidence people want it), and must say exactly who it is for (age range, customer type), its purpose and the occasions to wear it.
 
 MARKET DATA FOR THIS CATEGORY (real Bangladeshi products scraped from competitor stores, research notes, and foreign_signals from 100+ foreign brands):
 ${ctx.digest}
@@ -152,7 +154,7 @@ BLACKBOLE MODELS ALREADY IN DEVELOPMENT (do not repeat):
 ${ctx.existing}
 
 Return ONLY valid JSON (escape any double quotes inside text values, no trailing commas): a JSON array of ${candidates} objects, each exactly this shape:
-${MODEL_FIELDS}`, 12000);
+${MODEL_FIELDS}`, 24000);
       return json({ candidates: await extractJson(genText), brief: briefText });
     }
 

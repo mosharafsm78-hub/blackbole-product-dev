@@ -47,8 +47,25 @@ export function modelRowFromConcept(c, form, userId) {
     hero_score: c.hero_score ?? null, scores: c.scores || null,
     evidence: { evidence: c.evidence || [], closest_existing: c.closest_existing || [], fix: c.fix || null },
     verdict: c.verdict || null,
+    market_fit: c.market_fit || null,
     created_by: userId,
   }
+}
+
+export function MarketFit({ fit, cost, price }) {
+  if (!fit) return null
+  const profit = price && cost ? Number(price) - Number(cost) - 150 : null
+  return (
+    <dl className="kv small" style={{ margin: '0 0 12px', padding: '10px 12px', background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 4 }}>
+      {fit.age_range && <><dt>Age</dt><dd>{fit.age_range}</dd></>}
+      {fit.customer && <><dt>Who buys it</dt><dd>{fit.customer}</dd></>}
+      {fit.purpose && <><dt>Made for</dt><dd>{fit.purpose}</dd></>}
+      {fit.occasions?.length > 0 && <><dt>Wear it to</dt><dd>{fit.occasions.join(', ')}</dd></>}
+      {fit.styling && <><dt>Wear it with</dt><dd>{fit.styling}</dd></>}
+      {fit.why_people_love_it && <><dt>Why people will love it</dt><dd>{fit.why_people_love_it}</dd></>}
+      {profit != null && <><dt>Profit per pair</dt><dd>Tk {profit.toLocaleString('en-IN')} ({Math.round((profit / Number(price)) * 100)}% after Tk 150 overhead)</dd></>}
+    </dl>
+  )
 }
 
 function ConceptCard({ c, form, saved, onSave, onOpen, rejected }) {
@@ -58,6 +75,7 @@ function ConceptCard({ c, form, saved, onSave, onOpen, rejected }) {
       <div className="wide" style={{ fontSize: 21, fontWeight: 750, lineHeight: 1.15, margin: '4px 30px 8px 0', letterSpacing: '-.3px' }}>{c.name}</div>
       <ClassTags list={c.classifications} />
       <p style={{ lineHeight: 1.55 }}>{c.concept}</p>
+      <MarketFit fit={c.market_fit} cost={c.estimated_cost} price={c.target_price} />
       {c.verdict && <div className={`notice ${c.pass ? 'ok' : ''}`} style={{ marginBottom: 12 }}><b>{c.pass ? 'Passed review' : 'Rejected'}:</b> {c.verdict}{c.fix && <><br /><b>Fix:</b> {c.fix}</>}</div>}
       <Scorecard scores={c.scores} hero={c.hero_score} />
       {c.evidence?.length > 0 && (

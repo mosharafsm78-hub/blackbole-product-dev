@@ -1,3 +1,4 @@
+import { MarketFit } from './Studio'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -250,6 +251,7 @@ export default function ModelDetail() {
                   <button className="btn sm" onClick={aiTechPack} disabled={!!busy}>{busy === 'tech' ? <Spinner /> : <Wand2 size={14} />} AI complete tech pack</button>
                 </div>
               </div>
+              <MarketFit fit={m.market_fit} cost={m.estimated_cost} price={m.target_price} />
               <Field label="Model name"><input className="input" value={m.name || ''} onChange={(e) => set('name', e.target.value)} /></Field>
               <Field label="Concept"><textarea className="input" value={m.concept || ''} onChange={(e) => set('concept', e.target.value)} /></Field>
               <Field label="Design story / who it's for"><textarea className="input" value={m.design_story || ''} onChange={(e) => set('design_story', e.target.value)} /></Field>
