@@ -296,7 +296,7 @@ export default function Research() {
           {edit.image_url && <img src={edit.image_url} alt="" style={{ maxHeight: 220, display: 'block', margin: '0 auto 14px', border: '1px solid var(--rule)' }} />}
           {edit.spec && Object.keys(edit.spec).length > 0 && (
             <dl className="kv" style={{ marginBottom: 14 }}>
-              {Object.entries(edit.spec).map(([k, v]) => <><dt key={k + 't'} style={{ textTransform: 'capitalize' }}>{k}</dt><dd key={k + 'd'}>{v}</dd></>)}
+              {Object.entries(edit.spec).flatMap(([k, v]) => [<dt key={k + 't'} style={{ textTransform: 'capitalize' }}>{k}</dt>, <dd key={k + 'd'}>{v}</dd>])}
               {edit.quality_tier && <><dt>Quality tier</dt><dd style={{ textTransform: 'capitalize' }}>{edit.quality_tier}</dd></>}
             </dl>
           )}
