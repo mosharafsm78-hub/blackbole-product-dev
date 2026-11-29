@@ -33,7 +33,7 @@ async function claude(prompt: string, maxTokens = 4000, system = SYSTEM) {
 function sliceJson(text: string) {
   const start = text.search(/[\[{]/);
   const end = Math.max(text.lastIndexOf("}"), text.lastIndexOf("]"));
-  if (start < 0 || end < 0) throw new Error("AI did not return JSON");
+  if (start < 0 || end < 0) throw new Error(`AI did not return JSON. Reply began: ${text.slice(0, 160)}`);
   return text.slice(start, end + 1);
 }
 // Parse the model's JSON; if it has a formatting slip (stray quote, trailing comma), ask the model once to repair it.
@@ -196,7 +196,7 @@ SUPPLIERS: ${ctx.suppliers}
 OTHER BLACKBOLE MODELS: ${ctx.existing}
 
 Return ONLY valid JSON (escape any double quotes inside text values): one JSON object with exactly this shape:
-${MODEL_FIELDS}`, 7000);
+${MODEL_FIELDS}`, 16000);
       return json({ model: await extractJson(text) });
     }
 
