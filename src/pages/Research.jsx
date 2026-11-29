@@ -18,19 +18,20 @@ function Scanner({ onDone }) {
   useEffect(() => { load() }, [])
 
   const [progress, setProgress] = useState('')
-  const run = async () => {
+  const run = async (scope = 'all') => {
     setBusy(true)
-    const list = sources.filter((s) => s.enabled)
-    let found = 0, okStores = 0
-    for (let i = 0; i < list.length; i++) {
-      setProgress(`${i + 1} of ${list.length}: ${list[i].brand}`)
-      try {
-        const r = await scanSource(list[i])
-        found += r.footwear; okStores++
-      } catch (e) {
-        await supabase.from('scan_sources').update({ last_scan: new Date().toISOString(), last_error: e.message }).eq('id', list[i].id)
+    const list = sources.filter((s) => s.enabled && (scope === 'all' || (scope === 'bd' ? (s.region || 'Bangladesh') === 'Bangladesh' : (s.region || 'Bangladesh') !== 'Bangladesh')))
+    let found = 0, okStores = 0, done = 0
+    const queue = [...list]
+    const worker = async () => {
+      while (queue.length) {
+        const src = queue.shift()
+        try { const r = await scanSource(src); found += r.footwear; okStores++ }
+        catch (e) { await supabase.from('scan_sources').update({ last_scan: new Date().toISOString(), last_error: e.message }).eq('id', src.id) }
+        done++; setProgress(`${done} of ${list.length}`)
       }
     }
+    await Promise.all(Array.from({ length: 6 }, worker))
     toast(`Scan finished: ${found.toLocaleString()} footwear products from ${okStores} stores`)
     logActivity('ran the market scanner')
     setProgress(''); setBusy(false); load(); onDone()
@@ -53,14 +54,20 @@ function Scanner({ onDone }) {
           <h3 style={{ margin: 0 }}>Market scanner</h3>
           <p className="small muted" style={{ margin: '4px 0 0', maxWidth: '70ch' }}>Pulls every shoe, sandal and boot from competitor online stores with price, discount, stock and launch date. Run it every week to catch new launches and sell-outs.</p>
         </div>
-        <button className="btn primary" onClick={run} disabled={busy}>{busy ? <><Spinner /> Scanning {progress}</> : <><RefreshCw size={15} /> Scan all stores now</>}</button>
+        <div className="row wrap" style={{ gap: 8 }}>
+          {busy ? <button className="btn primary" disabled><Spinner /> Scanning {progress}</button> : <>
+            <button className="btn primary" onClick={() => run('bd')}><RefreshCw size={15} /> Scan Bangladesh stores</button>
+            <button className="btn" onClick={() => run('foreign')}><RefreshCw size={15} /> Scan foreign brands</button>
+          </>}
+        </div>
       </div>
       <table className="table" style={{ marginTop: 12 }}>
-        <thead><tr><th>Brand</th><th>Store</th><th>Footwear found</th><th>Last scan</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Brand</th><th>Region</th><th>Store</th><th>Footwear found</th><th>Last scan</th><th>Status</th><th></th></tr></thead>
         <tbody>
           {sources.map((s) => (
             <tr key={s.id} style={{ opacity: s.enabled ? 1 : .5 }}>
               <td><b>{s.brand}</b>{s.is_own && <span className="tag pencil" style={{ marginLeft: 6 }}>Our store</span>}</td>
+              <td className="small">{s.region || 'Bangladesh'}</td>
               <td className="small">{s.domain}</td>
               <td>{s.last_count ?? '—'}</td>
               <td className="small muted">{s.last_scan ? timeAgo(s.last_scan) : 'Never'}</td>

@@ -62,9 +62,9 @@ async function getJson(url) {
   return r.json()
 }
 
-async function shopify(domain) {
+async function shopify(domain, maxPages = 10) {
   const items = []
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= maxPages; page++) {
     const d = await getJson(`https://${domain}/products.json?limit=250&page=${page}`)
     const p = d.products || []
     if (!p.length) break
@@ -137,7 +137,7 @@ function toRows(items, src) {
 
 export async function scanSource(src) {
   let items = null, platform = null
-  try { items = await shopify(src.domain); platform = 'shopify' } catch { /* try woo */ }
+  try { items = await shopify(src.domain, (src.region && src.region !== 'Bangladesh') ? 4 : 10); platform = 'shopify' } catch { /* try woo */ }
   if (!items) { try { items = await woo(src.domain); platform = 'woocommerce' } catch { /* fall back */ } }
 
   if (!items) {
