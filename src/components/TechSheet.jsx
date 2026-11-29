@@ -44,7 +44,7 @@ export default function TechSheet({ m }) {
 
       {m.images?.length > 0 && (
         <div className="sec"><h4>Reference photos</h4>
-          <div className="grid g3">{m.images.map((u) => <img key={u} src={u} alt="" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--rule)' }} />)}</div>
+          <div className="grid g3">{m.images.map((u) => <img key={u} src={u} alt="" loading="lazy" decoding="async" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--rule)' }} />)}</div>
         </div>
       )}
       <p className="small muted" style={{ marginTop: 30, borderTop: '1px solid var(--rule)', paddingTop: 10 }}>Confidential BlackBole design. Not to be produced or shared for any other brand.</p>

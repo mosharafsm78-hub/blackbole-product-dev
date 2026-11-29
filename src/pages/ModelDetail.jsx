@@ -337,7 +337,7 @@ export default function ModelDetail() {
               <div className="grid g4">
                 {(m.images || []).map((u) => (
                   <div key={u} style={{ position: 'relative' }}>
-                    <img src={u} alt="" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--rule)' }} />
+                    <img src={u} alt="" loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--rule)' }} />
                     <button className="icon-btn" style={{ position: 'absolute', top: 6, right: 6, background: '#fff' }} onClick={() => removeImage(u)}><X size={14} /></button>
                   </div>
                 ))}

@@ -61,7 +61,7 @@ export default function Pipeline() {
                 {list.map((m) => (
                   <Link key={m.id} to={`/models/${m.id}`} className="mcard manila">
                     <div className="mcard-thumb">
-                      {m.images?.[0] ? <img src={m.images[0]} alt="" /> : m.sketch_svg ? <Svg markup={m.sketch_svg} className="" /> : <span className="small muted">No sketch yet</span>}
+                      {m.images?.[0] ? <img src={m.images[0]} alt="" loading="lazy" decoding="async" /> : m.sketch_svg ? <Svg markup={m.sketch_svg} className="" /> : <span className="small muted">No sketch yet</span>}
                     </div>
                     <div className="row between"><span className="code">{m.code}</span><span style={{ marginRight: 16 }} title="Hero score"><ScoreBadge score={m.hero_score ?? m.uniqueness_score} /></span></div>
                     <div className="mcard-name">{m.name}</div>
