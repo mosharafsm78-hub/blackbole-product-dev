@@ -42,7 +42,7 @@ export function modelRowFromConcept(c, form, userId) {
     colorways: c.colorways || [], size_range: c.size_range, details: c.details || [], hardware: c.hardware || [],
     factory_notes: c.factory_notes, estimated_cost: Number(c.estimated_cost) || null,
     uniqueness_score: Number(c.scores?.uniqueness) ? Number(c.scores.uniqueness) * 10 : (Number(c.uniqueness_score) || null),
-    uniqueness_notes: [c.difference, c.uniqueness_notes].filter(Boolean).join(' '),
+    uniqueness_notes: [c.difference, c.uniqueness_notes, c.foreign_inspiration && `Foreign trend signal: ${c.foreign_inspiration}`].filter(Boolean).join(' '),
     classifications: c.classifications || [],
     hero_score: c.hero_score ?? null, scores: c.scores || null,
     evidence: { evidence: c.evidence || [], closest_existing: c.closest_existing || [], fix: c.fix || null },
@@ -71,6 +71,7 @@ function ConceptCard({ c, form, saved, onSave, onOpen, rejected }) {
           <div className="small" style={{ fontWeight: 650, marginBottom: 4 }}>Closest products already sold</div>
           <div className="small muted">{c.closest_existing.join('; ')}</div>
           {c.difference && <div className="small" style={{ marginTop: 4 }}><b>Our difference:</b> {c.difference}</div>}
+          {c.foreign_inspiration && <div className="small" style={{ marginTop: 4 }}><b>Foreign trend signal:</b> {c.foreign_inspiration}</div>}
         </div>
       )}
       <dl className="kv small" style={{ marginTop: 12 }}>

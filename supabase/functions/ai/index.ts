@@ -14,6 +14,7 @@ const SYSTEM = `You are the head of product development at BlackBole, a footwear
 You know Bangladeshi footwear manufacturing: cemented, stitched, Blake, injection and vulcanized construction; cow and goat leather, suede, nubuck, PU, microfiber, canvas, knit; EVA, TPR, rubber, PU, crepe, phylon and leather soles; locally made hardware.
 Climate: hot pre-monsoon, long monsoon with flooded streets, mild winter. Customers are price sensitive (footwear inflation ~10%), expect comfort at every price, and buy heavily for Eid.
 Your standard is HERO PRODUCTS: designs with clear evidence of demand, a visible difference from everything already sold in Bangladesh, realistic to produce locally, and a healthy margin. You would rather show 2 strong ideas than 6 average ones. Generic, safe, "seen it before" designs are failures.
+FOREIGN SIGNALS: the market data includes "foreign_signals" — new launches, sell-outs and materials from 100+ brands in India, Pakistan, South-East Asia, Europe, the USA and Australia. Treat them as early warnings of what will reach Bangladesh in 6-18 months. Take the direction (a silhouette family, a sole trend, a material, a comfort idea) and design BlackBole's OWN version for Bangladeshi feet, climate, prices and factories. Never copy a foreign product: no same shape plus same details plus same name. When you use a foreign signal, name it as evidence ("trend: <brand>, <region>").
 Always ground claims in the market data you are given (name brands, products and prices). Write in clear, simple English a factory manager can follow. Never use Bangla.`;
 
 async function claude(prompt: string, maxTokens = 4000, system = SYSTEM) {
@@ -52,6 +53,7 @@ const MODEL_FIELDS = `{
   "target_price": 0,
   "evidence": ["specific market facts from the data that prove demand, naming brand/product/price"],
   "closest_existing": ["the 2-3 most similar products already sold in Bangladesh (brand + product)"],
+  "foreign_inspiration": "which foreign trend signal inspired it (brand, region, product) and what BlackBole changed, or empty if none",
   "difference": "exactly what is different from those closest products",
   "uniqueness_score": 0,
   "uniqueness_notes": "short summary of closest products and the difference",
@@ -59,8 +61,8 @@ const MODEL_FIELDS = `{
 }`;
 
 const RUBRIC = `Score each criterion 0-10, strictly. 10 is rare.
-- demand: is there hard evidence in the market data that people buy this type/price (sold-outs, many listings at that price, season insights, trends already arriving in Bangladesh)? Vague trend talk scores low.
-- uniqueness: how clearly different is it from the closest products already sold in Bangladesh? A recolour or small tweak of an existing product scores 0-3.
+- demand: is there hard evidence in the market data that people buy this type/price (sold-outs, many listings at that price, season insights, trends already arriving in Bangladesh, or the same direction selling out at foreign brands in India, Pakistan, Asia or Europe)? Vague trend talk scores low.
+- uniqueness: how clearly different is it from the closest products already sold in Bangladesh? A recolour or small tweak of an existing product scores 0-3. Also check the foreign_signals: if the concept is a near-copy of a foreign product (same silhouette plus the same signature details), uniqueness scores 0-2 and the verdict must name that foreign product.
 - feasibility: can BlackBole's suppliers make it with their listed methods and materials, at the stated cost, without exotic tooling?
 - margin: at the target price, is the estimated cost realistic and the margin at or above target?
 - wearability: comfortable and practical for Bangladeshi heat, rain and roads; easy to style with what people wear (panjabi, shirts, jeans, saree, kurti).
