@@ -30,11 +30,19 @@ async function claude(prompt: string, maxTokens = 4000, system = SYSTEM) {
   return (data.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
 }
 
-function extractJson(text: string) {
+function sliceJson(text: string) {
   const start = text.search(/[\[{]/);
   const end = Math.max(text.lastIndexOf("}"), text.lastIndexOf("]"));
   if (start < 0 || end < 0) throw new Error("AI did not return JSON");
-  return JSON.parse(text.slice(start, end + 1));
+  return text.slice(start, end + 1);
+}
+// Parse the model's JSON; if it has a formatting slip (stray quote, trailing comma), ask the model once to repair it.
+async function extractJson(text: string): Promise<any> {
+  const raw = sliceJson(text);
+  try { return JSON.parse(raw); } catch { /* repair below */ }
+  try { return JSON.parse(raw.replace(/,\s*([}\]])/g, "$1")); } catch { /* ask model */ }
+  const fixed = await claude(`The text below was meant to be valid JSON but has a syntax error (for example an unescaped double quote inside a string, or a trailing comma). Return the SAME content as strictly valid JSON. Do not change, add or remove any information. Output only the JSON.\n\n${raw}`, 12000, "You repair malformed JSON. Output only valid JSON.");
+  return JSON.parse(sliceJson(fixed));
 }
 
 const MODEL_FIELDS = `{
@@ -102,8 +110,8 @@ ${ctx.existing}
 CONCEPTS TO REVIEW (index = position):
 ${JSON.stringify(concepts.map((c, i) => ({ index: i, ...c })))}
 
-Return ONLY a JSON array, one entry per concept: [{"index": 0, "scores": {"demand":0,"uniqueness":0,"feasibility":0,"margin":0,"wearability":0,"hero":0}, "total": 0, "pass": true, "verdict": "2-3 sentence honest verdict naming the closest competing product", "fix": "the single change that would most improve it"}]`, 5000);
-  return extractJson(text);
+Return ONLY valid JSON (escape any double quotes inside text values, no trailing commas): a JSON array, one entry per concept: [{"index": 0, "scores": {"demand":0,"uniqueness":0,"feasibility":0,"margin":0,"wearability":0,"hero":0}, "total": 0, "pass": true, "verdict": "2-3 sentence honest verdict naming the closest competing product", "fix": "the single change that would most improve it"}]`, 5000);
+  return await extractJson(text);
 }
 
 Deno.serve(async (req) => {
@@ -143,9 +151,9 @@ ${ctx.suppliers}
 BLACKBOLE MODELS ALREADY IN DEVELOPMENT (do not repeat):
 ${ctx.existing}
 
-Return ONLY a JSON array of ${candidates} objects, each exactly this shape:
+Return ONLY valid JSON (escape any double quotes inside text values, no trailing commas): a JSON array of ${candidates} objects, each exactly this shape:
 ${MODEL_FIELDS}`, 12000);
-      return json({ candidates: extractJson(genText), brief: briefText });
+      return json({ candidates: await extractJson(genText), brief: briefText });
     }
 
     if (action === "critique_concepts") {
@@ -185,9 +193,9 @@ MARKET DATA: ${ctx.digest}
 SUPPLIERS: ${ctx.suppliers}
 OTHER BLACKBOLE MODELS: ${ctx.existing}
 
-Return ONLY one JSON object with exactly this shape:
+Return ONLY valid JSON (escape any double quotes inside text values): one JSON object with exactly this shape:
 ${MODEL_FIELDS}`, 7000);
-      return json({ model: extractJson(text) });
+      return json({ model: await extractJson(text) });
     }
 
     if (action === "sketch") {
@@ -220,8 +228,8 @@ Return ONLY the SVG markup, starting with <svg and ending with </svg>.`, 9000, "
 MODEL: ${JSON.stringify(model)}
 SUPPLIERS: ${JSON.stringify(suppliers ?? [])}
 
-Return ONLY a JSON array sorted best first: [{"supplier_id": "", "score": 0-100, "reasons": ["..."], "gaps": ["..."]}]`, 3000);
-      return json({ matches: extractJson(text) });
+Return ONLY valid JSON (escape any double quotes inside text values, no trailing commas): a JSON array sorted best first: [{"supplier_id": "", "score": 0-100, "reasons": ["..."], "gaps": ["..."]}]`, 3000);
+      return json({ matches: await extractJson(text) });
     }
 
     if (action === "uniqueness") {
@@ -231,8 +239,8 @@ Return ONLY a JSON array sorted best first: [{"supplier_id": "", "score": 0-100,
 MODEL: ${JSON.stringify(model)}
 MARKET DATA: ${ctx.digest}
 OTHER MODELS: ${ctx.existing}
-Return ONLY JSON: {"uniqueness_score": 0-100, "uniqueness_notes": "closest existing products (brand + product + price) and what makes it different, plus 1-2 ideas to make it more unique"}`, 1500);
-      return json(extractJson(text));
+Return ONLY valid JSON: {"uniqueness_score": 0-100, "uniqueness_notes": "closest existing products (brand + product + price) and what makes it different, plus 1-2 ideas to make it more unique"}`, 1500);
+      return json(await extractJson(text));
     }
 
     return json({ error: "Unknown action" }, 400);
