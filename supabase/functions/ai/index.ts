@@ -90,7 +90,7 @@ async function critique(concepts: any[], ctx: any, brief: string) {
 Target margin: ${ctx.margin}% after Tk ${ctx.overhead} overhead per pair.
 Brief: ${brief}
 
-MARKET DATA FOR THIS CATEGORY (real Bangladeshi products scraped from competitor stores, plus research notes):
+MARKET DATA FOR THIS CATEGORY (real Bangladeshi products scraped from competitor stores, research notes, and foreign_signals from 100+ foreign brands):
 ${ctx.digest}
 
 BLACKBOLE SUPPLIERS (what they can make):
@@ -134,7 +134,7 @@ Target margin ${ctx.margin}% after Tk ${ctx.overhead} overhead per pair, so esti
 
 Before designing, study the market data: which price bands are crowded, what sells out, which materials everyone uses, what the newest listings are, and what BlackBole already sells. Find the GAPS — things customers clearly want that nobody in Bangladesh offers well — and design into those gaps. Every concept must be meaningfully different from each other.
 
-MARKET DATA FOR THIS CATEGORY (real Bangladeshi products scraped from competitor stores, plus research notes):
+MARKET DATA FOR THIS CATEGORY (real Bangladeshi products scraped from competitor stores, research notes, and foreign_signals from 100+ foreign brands):
 ${ctx.digest}
 
 BLACKBOLE SUPPLIERS (only design what these factories can make):
