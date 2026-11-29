@@ -80,6 +80,46 @@ function Scanner({ onDone }) {
   )
 }
 
+
+const PART_LABELS = { upper: 'Uppers', outsole: 'Outsoles', lining: 'Linings', insole: 'Insoles', construction: 'Construction', closure: 'Closures' }
+function MaterialIntel({ cat }) {
+  const [d, setD] = useState(null)
+  useEffect(() => { setD(null); supabase.rpc('material_intel', { cat: cat || null }).then(({ data }) => setD(data)) }, [cat])
+  if (!d) return <div className="card card-pad" style={{ marginBottom: 16 }}><Spinner /></div>
+  const parts = Object.keys(PART_LABELS).map((k) => [k, (d.components || []).filter((c) => c.part === k).slice(0, 8)]).filter(([, l]) => l.length)
+  return (
+    <div className="card card-pad" style={{ marginBottom: 16 }}>
+      <div className="row between wrap">
+        <h3 style={{ margin: 0 }}>What the market is made of{cat ? `: ${cat}` : ''}</h3>
+        <span className="small muted">{d.spec_coverage}</span>
+      </div>
+      <div className="grid g3" style={{ marginTop: 12 }}>
+        {(d.tier_price_bands || []).sort((a, b) => ['value', 'mid', 'premium'].indexOf(a.quality_tier) - ['value', 'mid', 'premium'].indexOf(b.quality_tier)).map((t) => (
+          <div key={t.quality_tier} className="stat">
+            <div className="stat-label">{t.quality_tier === 'premium' ? 'Premium quality' : t.quality_tier === 'mid' ? 'Mid quality' : 'Value quality'} · {t.n.toLocaleString()} products</div>
+            <div className="stat-value" style={{ fontSize: 22 }}>{taka(t.p25)} to {taka(t.p75)}</div>
+            <div className="stat-foot">Median {taka(t.median)}. {t.quality_tier === 'premium' ? 'Leather upper with leather lining or insole, or Tk 5,000+' : t.quality_tier === 'mid' ? 'Leather or suede upper, or Tk 2,500+' : 'PU, synthetic, PVC or EVA'}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid g3" style={{ marginTop: 14 }}>
+        {parts.map(([k, list]) => (
+          <div key={k}>
+            <div className="small" style={{ fontWeight: 650, marginBottom: 6 }}>{PART_LABELS[k]}</div>
+            <table className="table">
+              <tbody>
+                {list.map((c) => (
+                  <tr key={c.material}><td style={{ padding: '5px 0', textTransform: 'capitalize' }}>{c.material}</td><td className="small muted" style={{ padding: '5px 6px' }}>{c.n}</td><td className="small" style={{ padding: '5px 0', textAlign: 'right' }}>{taka(c.median_price)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function Research() {
   const { profile } = useAuth()
   const toast = useToast()
@@ -97,6 +137,8 @@ export default function Research() {
   const [edit, setEdit] = useState(null)
   const [busy, setBusy] = useState(false)
   const [showScanner, setShowScanner] = useState(false)
+  const [showIntel, setShowIntel] = useState(true)
+  const [tier, setTier] = useState('')
 
   const loadStats = () => supabase.rpc('research_stats').then(({ data }) => setStats(data))
 
@@ -106,6 +148,7 @@ export default function Research() {
     if (kind) query = query.eq('kind', kind)
     if (cat) query = query.eq('category', cat)
     if (brand) query = query.eq('brand', brand)
+    if (tier) query = query.eq('quality_tier', tier)
     if (stock === 'sold') query = query.eq('in_stock', false)
     if (stock === 'discount') query = query.not('compare_price', 'is', null)
     const qs = q.replace(/[,()%*]/g, ' ').trim()
@@ -116,7 +159,7 @@ export default function Research() {
     const { data, count: c } = await query.range(p * PAGE, p * PAGE + PAGE - 1)
     setItems((prev) => (p === 0 ? data || [] : [...prev, ...(data || [])]))
     setCount(c || 0); setPage(p); setLoading(false)
-  }, [kind, cat, brand, stock, sort, q])
+  }, [kind, cat, brand, stock, sort, q, tier])
 
   useEffect(() => { loadStats() }, [])
   useEffect(() => { const t = setTimeout(() => load(0), q ? 300 : 0); return () => clearTimeout(t) }, [load, q])
@@ -154,6 +197,7 @@ export default function Research() {
   return (
     <Page title="Research library" sub="Every shoe the market sells, plus season insights and global trends. The design studio and review board read all of it."
       actions={<>
+        <button className="btn ghost" onClick={() => setShowIntel((x) => !x)}>{showIntel ? 'Hide' : 'Show'} materials view</button>
         <button className="btn ghost" onClick={() => setShowScanner((x) => !x)}><RefreshCw size={15} /> Market scanner</button>
         <button className="btn primary" onClick={() => setEdit({ ...blank })}><Plus size={16} /> Add research</button>
       </>}>
@@ -177,6 +221,7 @@ export default function Research() {
       )}
 
       {showScanner && <Scanner onDone={() => { load(0); loadStats() }} />}
+      {showIntel && <MaterialIntel cat={cat} />}
 
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div className="row wrap" style={{ gap: 10 }}>
@@ -192,6 +237,9 @@ export default function Research() {
           </select>
           <select className="input" style={{ width: 170 }} value={stock} onChange={(e) => setStock(e.target.value)}>
             <option value="">Any stock</option><option value="sold">Sold out (demand signal)</option><option value="discount">Discounted</option>
+          </select>
+          <select className="input" style={{ width: 150 }} value={tier} onChange={(e) => setTier(e.target.value)}>
+            <option value="">Any quality</option><option value="premium">Premium</option><option value="mid">Mid</option><option value="value">Value</option>
           </select>
           <select className="input" style={{ width: 150 }} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="newest">Newest first</option><option value="price_low">Price low to high</option><option value="price_high">Price high to low</option>
@@ -222,6 +270,7 @@ export default function Research() {
                 <div className="tags" style={{ marginTop: 6 }}>
                   <span className="tag">{kindLabel(i.kind)}</span>
                   {i.category && <span className="tag">{i.category}</span>}
+                  {i.quality_tier && <span className={`tag ${i.quality_tier === 'premium' ? 'olive' : i.quality_tier === 'mid' ? 'amber' : ''}`}>{i.quality_tier}</span>}
                   {i.in_stock === false && <span className="tag red">Sold out</span>}
                 </div>
                 {i.materials && <div className="small muted" style={{ marginTop: 6 }}>{i.materials}</div>}
@@ -245,6 +294,12 @@ export default function Research() {
         </>}>
         {edit && <>
           {edit.image_url && <img src={edit.image_url} alt="" style={{ maxHeight: 220, display: 'block', margin: '0 auto 14px', border: '1px solid var(--rule)' }} />}
+          {edit.spec && Object.keys(edit.spec).length > 0 && (
+            <dl className="kv" style={{ marginBottom: 14 }}>
+              {Object.entries(edit.spec).map(([k, v]) => <><dt key={k + 't'} style={{ textTransform: 'capitalize' }}>{k}</dt><dd key={k + 'd'}>{v}</dd></>)}
+              {edit.quality_tier && <><dt>Quality tier</dt><dd style={{ textTransform: 'capitalize' }}>{edit.quality_tier}</dd></>}
+            </dl>
+          )}
           {edit.ext_id && <div className="notice" style={{ marginBottom: 14 }}>Pulled by the market scanner. {edit.sales_signal} {edit.last_seen && `Last seen ${timeAgo(edit.last_seen)}.`}</div>}
           <Field label="Type"><ChipSelect single options={RESEARCH_KINDS.map((k) => k.label)} value={kindLabel(edit.kind)} onChange={(v) => v && setEdit((x) => ({ ...x, kind: RESEARCH_KINDS.find((k) => k.label === v).key }))} /></Field>
           <Field label="Title"><input className="input" value={edit.title} onChange={set('title')} /></Field>
