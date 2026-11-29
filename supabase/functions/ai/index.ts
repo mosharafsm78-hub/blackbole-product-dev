@@ -110,7 +110,7 @@ ${ctx.existing}
 CONCEPTS TO REVIEW (index = position):
 ${JSON.stringify(concepts.map((c, i) => ({ index: i, ...c })))}
 
-Return ONLY valid JSON (escape any double quotes inside text values, no trailing commas): a JSON array, one entry per concept: [{"index": 0, "scores": {"demand":0,"uniqueness":0,"feasibility":0,"margin":0,"wearability":0,"hero":0}, "total": 0, "pass": true, "verdict": "2-3 sentence honest verdict naming the closest competing product", "fix": "the single change that would most improve it"}]`, 5000);
+Return ONLY valid JSON (escape any double quotes inside text values, no trailing commas): a JSON array, one entry per concept: [{"index": 0, "scores": {"demand":0,"uniqueness":0,"feasibility":0,"margin":0,"wearability":0,"hero":0}, "total": 0, "pass": true, "verdict": "2-3 sentence honest verdict naming the closest competing product", "fix": "the single change that would most improve it"}]`, 16000);
   return await extractJson(text);
 }
 
@@ -162,7 +162,7 @@ ${MODEL_FIELDS}`, 12000);
       const reviews = await critique(list, ctx, brief);
       const byIdx = new Map(reviews.map((r: any) => [r.index, r]));
       const scored = list.map((c: any, i: number) => {
-        const r: any = byIdx.get(i) || {};
+        const r: any = byIdx.get(i) || { verdict: "Not reviewed (review board reply incomplete). Run the review again.", pass: false };
         const s = r.scores || {};
         const total = r.total ?? Object.values(s).reduce((a: number, b: any) => a + Number(b || 0), 0);
         const pass = r.pass ?? (Object.values(s).every((v: any) => Number(v) >= 6) && total >= 42);
