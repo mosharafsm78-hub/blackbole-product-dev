@@ -41,23 +41,99 @@ function materials(t: string) {
   return [...new Set(found)].slice(0, 6).join(", ") || null;
 }
 
-async function scanStore(supabase: any, src: any) {
-  const items: any[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const url = `https://${src.domain}/products.json?limit=250&page=${page}`;
+
+// ---- Spec extraction: read "Upper: ...", "Outsole: ..." style lines from product descriptions ----
+const SPEC_KEYS: [string, RegExp][] = [
+  ["upper", /\b(upper(?: material)?|outer material|upper leather)\s*[:\-–]\s*([^\n|;•]{2,60})/i],
+  ["lining", /\b(lining(?: material)?|inner lining)\s*[:\-–]\s*([^\n|;•]{2,60})/i],
+  ["insole", /\b(insole|footbed|sock ?liner|inner ?sole)\s*[:\-–]\s*([^\n|;•]{2,60})/i],
+  ["midsole", /\b(midsole)\s*[:\-–]\s*([^\n|;•]{2,60})/i],
+  ["outsole", /\b(outsole|sole(?: material)?|bottom)\s*[:\-–]\s*([^\n|;•]{2,60})/i],
+  ["closure", /\b(closure(?: type)?|fastening)\s*[:\-–]\s*([^\n|;•]{2,40})/i],
+  ["construction", /\b(construction|technology|process)\s*[:\-–]\s*([^\n|;•]{2,50})/i],
+  ["heel", /\b(heel height|heel)\s*[:\-–]\s*([^\n|;•]{1,30})/i],
+  ["colour", /\b(colou?r)\s*[:\-–]\s*([^\n|;•]{2,30})/i],
+];
+function specLines(html = "") {
+  // keep line breaks so each spec line is separate
+  return html.replace(/<\s*(br|\/p|\/li|\/div|\/tr|\/h\d)[^>]*>/gi, "\n").replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ": ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;/g, " ").replace(/[ \t]+/g, " ");
+}
+function extractSpec(html: string, tags: string[]) {
+  const text = specLines(html) + "\n" + tags.join("\n");
+  const spec: Record<string, string> = {};
+  for (const [k, re] of SPEC_KEYS) {
+    const m = text.match(re);
+    if (m) spec[k] = m[2].trim().replace(/\s+/g, " ").replace(/[.,]$/, "");
+  }
+  return spec;
+}
+function tierOf(spec: Record<string, string>, mats: string | null, price: number | null) {
+  const up = `${spec.upper || ""} ${mats || ""}`.toLowerCase();
+  const lin = `${spec.lining || ""} ${spec.insole || ""}`.toLowerCase();
+  const leatherUpper = /(genuine|cow|goat|full ?grain|nubuck|suede|leather)/.test(up) && !/(pu|faux|synthetic|artificial|vegan) ?leather/.test(up);
+  const leatherInside = /leather/.test(lin) && !/(pu|synthetic)/.test(lin);
+  if ((leatherUpper && leatherInside) || (price ?? 0) >= 5000) return "premium";
+  if (leatherUpper || (price ?? 0) >= 2500) return "mid";
+  return "value";
+}
+
+async function getJson(url: string, tries = 4): Promise<any> {
+  for (let i = 0; i < tries; i++) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 15000);
-    let res: Response;
-    try { res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 BlackBoleResearch" }, signal: ctrl.signal }); }
-    finally { clearTimeout(t); }
-    if (!res.ok) { if (page === 1) throw new Error(`HTTP ${res.status} (not a public Shopify catalogue)`); break; }
-    const ct = res.headers.get("content-type") || "";
-    if (!ct.includes("json")) { if (page === 1) throw new Error("No public product catalogue"); break; }
-    const data = await res.json();
-    const products = data.products || [];
+    try {
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 BlackBoleResearch", "Accept": "application/json" }, signal: ctrl.signal });
+      if (res.status === 429 && i < tries - 1) { await new Promise((r) => setTimeout(r, 2500 * (i + 1))); continue; }
+      const ct = res.headers.get("content-type") || "";
+      if (!res.ok || !ct.includes("json")) return { ok: false, status: res.status };
+      return { ok: true, data: await res.json() };
+    } finally { clearTimeout(t); }
+  }
+  return { ok: false, status: 429 };
+}
+
+async function wooProducts(domain: string) {
+  const out: any[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const r: any = await getJson(`https://${domain}/wp-json/wc/store/v1/products?per_page=100&page=${page}`);
+    if (!r.ok || !Array.isArray(r.data)) { if (page === 1) return null; break; }
+    for (const w of r.data) {
+      const unit = Math.pow(10, w.prices?.currency_minor_unit ?? 0);
+      const price = Number(w.prices?.price ?? 0) / unit;
+      const regular = Number(w.prices?.regular_price ?? 0) / unit;
+      out.push({
+        id: w.id, title: w.name, handle: null, permalink: w.permalink,
+        product_type: (w.categories || []).map((c: any) => c.name).join(" "),
+        tags: [...(w.tags || []).map((t: any) => t.name), ...(w.categories || []).map((c: any) => c.name)],
+        body_html: `${w.short_description || ""}\n${w.description || ""}\n${(w.attributes || []).map((a: any) => `${a.name}: ${(a.terms || []).map((t: any) => t.name).join(", ")}`).join("\n")}`,
+        variants: [{ price, compare_at_price: regular > price ? regular : null, available: w.is_in_stock !== false, option1: null }],
+        images: (w.images || []).map((i: any) => ({ src: i.src })),
+        published_at: null, created_at: null,
+      });
+    }
+    if (r.data.length < 100) break;
+  }
+  return out;
+}
+
+async function scanStore(supabase: any, src: any) {
+  let items: any[] = [];
+  let platform = "shopify";
+  const probe: any = await getJson(`https://${src.domain}/products.json?limit=1`);
+  if (!probe.ok) {
+    const woo = await wooProducts(src.domain);
+    if (!woo) throw new Error(`No public catalogue (HTTP ${probe.status ?? "?"})`);
+    items = woo; platform = "woocommerce";
+  }
+  if (platform === "shopify") {
+  for (let page = 1; page <= 10; page++) {
+    const r: any = await getJson(`https://${src.domain}/products.json?limit=250&page=${page}`);
+    if (!r.ok) break;
+    const products = r.data.products || [];
     if (!products.length) break;
     items.push(...products);
     if (products.length < 250) break;
+  }
   }
 
   const now = new Date().toISOString();
@@ -74,6 +150,8 @@ async function scanStore(supabase: any, src: any) {
     const sizes = [...new Set(variants.map((v: any) => v.option1).filter(Boolean))].slice(0, 12).join(" ");
     const desc = strip(p.body_html).slice(0, 600);
     const hay = `${p.title} ${p.product_type} ${(p.tags || []).join(" ")} ${desc}`;
+    const spec = extractSpec(p.body_html || "", p.tags || []);
+    const mats = materials(hay);
     const signals = [];
     if (!anyAvail) signals.push("Sold out on all sizes");
     if (compare && price && compare > price) signals.push(`Discounted ${Math.round((1 - price / compare) * 100)}% from Tk ${compare}`);
@@ -88,11 +166,13 @@ async function scanStore(supabase: any, src: any) {
       price,
       compare_price: compare,
       in_stock: anyAvail,
-      materials: materials(hay),
+      materials: [spec.upper && `Upper ${spec.upper}`, spec.outsole && `Sole ${spec.outsole}`].filter(Boolean).join("; ") || mats,
+      spec,
+      quality_tier: tierOf(spec, mats, price),
       description: [desc, sizes ? `Sizes/options: ${sizes}` : ""].filter(Boolean).join(" ").slice(0, 900),
       sales_signal: signals.join(". ") || null,
       image_url: p.images?.[0]?.src ?? null,
-      source_url: `https://${src.domain}/products/${p.handle}`,
+      source_url: p.permalink || `https://${src.domain}/products/${p.handle}`,
       tags: (p.tags || []).slice(0, 12),
       launched_at: p.published_at ?? p.created_at ?? null,
       last_seen: now,
@@ -103,7 +183,7 @@ async function scanStore(supabase: any, src: any) {
     const { error } = await supabase.from("research_items").upsert(rows.slice(i, i + 200), { onConflict: "ext_id" });
     if (error) throw new Error(error.message);
   }
-  return { total: items.length, footwear: rows.length };
+  return { total: items.length, footwear: rows.length, platform };
 }
 
 Deno.serve(async (req) => {

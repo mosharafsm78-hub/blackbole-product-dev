@@ -16,17 +16,22 @@ function Scanner({ onDone }) {
   const load = () => supabase.from('scan_sources').select('*').order('last_count', { ascending: false, nullsFirst: false }).then(({ data }) => setSources(data || []))
   useEffect(() => { load() }, [])
 
+  const [progress, setProgress] = useState('')
   const run = async () => {
     setBusy(true)
-    try {
-      const { data, error } = await supabase.functions.invoke('scan', { body: {} })
-      if (error) throw error
-      const ok = (data.results || []).filter((r) => !r.error)
-      toast(`Scan finished: ${ok.reduce((a, r) => a + r.footwear, 0).toLocaleString()} footwear products from ${ok.length} stores`)
-      logActivity('ran the market scanner')
-      load(); onDone()
-    } catch (e) { toast(e.message, 'error') }
-    setBusy(false)
+    const list = sources.filter((s) => s.enabled)
+    let found = 0, okStores = 0
+    for (let i = 0; i < list.length; i++) {
+      setProgress(`${i + 1} of ${list.length}: ${list[i].brand}`)
+      try {
+        const { data } = await supabase.functions.invoke('scan', { body: { source_id: list[i].id } })
+        const r = data?.results?.[0]
+        if (r && !r.error) { found += r.footwear; okStores++ }
+      } catch { /* keep going */ }
+    }
+    toast(`Scan finished: ${found.toLocaleString()} footwear products from ${okStores} stores`)
+    logActivity('ran the market scanner')
+    setProgress(''); setBusy(false); load(); onDone()
   }
 
   const addSource = async () => {
@@ -46,7 +51,7 @@ function Scanner({ onDone }) {
           <h3 style={{ margin: 0 }}>Market scanner</h3>
           <p className="small muted" style={{ margin: '4px 0 0', maxWidth: '70ch' }}>Pulls every shoe, sandal and boot from competitor online stores with price, discount, stock and launch date. Run it every week to catch new launches and sell-outs.</p>
         </div>
-        <button className="btn primary" onClick={run} disabled={busy}>{busy ? <><Spinner /> Scanning stores…</> : <><RefreshCw size={15} /> Scan all stores now</>}</button>
+        <button className="btn primary" onClick={run} disabled={busy}>{busy ? <><Spinner /> Scanning {progress}</> : <><RefreshCw size={15} /> Scan all stores now</>}</button>
       </div>
       <table className="table" style={{ marginTop: 12 }}>
         <thead><tr><th>Brand</th><th>Store</th><th>Footwear found</th><th>Last scan</th><th>Status</th><th></th></tr></thead>
