@@ -10,19 +10,19 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const SYSTEM = `You are the senior footwear product developer for BlackBole, a footwear brand in Bangladesh (Chattogram and Dhaka) that makes sandals, slides, loafers, mules and shoes through 5 local supplier factories.
-You know Bangladeshi footwear manufacturing well: cemented, stitched, Blake, injection and vulcanized construction; genuine cow and goat leather, suede, nubuck, PU, microfiber, canvas, knit; EVA, TPR, rubber, PU, crepe and leather soles; local hardware.
-Local competitors: Apex, Bata, Lotto, Zuqo, Zapato, Richkid, Easy Fashion, Top Ten. Prices are in Bangladeshi Taka (Tk).
-Designs must be genuinely different from what is already sold in Bangladesh, commercially wearable for Bangladeshi customers and climate, and realistic for local factories to produce.
-Write in clear, simple English that a factory manager can follow. Never use Bangla.`;
+const SYSTEM = `You are the head of product development at BlackBole, a footwear brand in Chattogram and Dhaka, Bangladesh. BlackBole makes sandals, slides, loafers, mules and shoes through 5 local supplier factories and sells online (Meta ads to website, Messenger, WhatsApp) plus two experience centres.
+You know Bangladeshi footwear manufacturing: cemented, stitched, Blake, injection and vulcanized construction; cow and goat leather, suede, nubuck, PU, microfiber, canvas, knit; EVA, TPR, rubber, PU, crepe, phylon and leather soles; locally made hardware.
+Climate: hot pre-monsoon, long monsoon with flooded streets, mild winter. Customers are price sensitive (footwear inflation ~10%), expect comfort at every price, and buy heavily for Eid.
+Your standard is HERO PRODUCTS: designs with clear evidence of demand, a visible difference from everything already sold in Bangladesh, realistic to produce locally, and a healthy margin. You would rather show 2 strong ideas than 6 average ones. Generic, safe, "seen it before" designs are failures.
+Always ground claims in the market data you are given (name brands, products and prices). Write in clear, simple English a factory manager can follow. Never use Bangla.`;
 
-async function claude(prompt: string, maxTokens = 4000) {
+async function claude(prompt: string, maxTokens = 4000, system = SYSTEM) {
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) throw new Error("NO_API_KEY");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system: SYSTEM, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: "user", content: prompt }] }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error?.message ?? `Claude API error ${res.status}`);
@@ -37,9 +37,9 @@ function extractJson(text: string) {
 }
 
 const MODEL_FIELDS = `{
-  "name": "short catchy model name",
-  "concept": "2-3 sentence design concept",
-  "design_story": "why it is different from what is sold in Bangladesh and who it is for",
+  "name": "short memorable model name",
+  "concept": "2-3 sentences: what it is and the one idea that makes it different",
+  "design_story": "who buys it, when they wear it, and why it beats what they can buy today",
   "upper_construction": "how the upper is built: pattern pieces, panels, overlays, stitching lines, closures",
   "materials": {"upper": "", "lining": "", "insole": "", "midsole": "", "outsole": "", "hardware": "", "thread_and_trims": ""},
   "construction_method": "cemented / stitched / Blake / injection / vulcanized etc.",
@@ -49,10 +49,60 @@ const MODEL_FIELDS = `{
   "hardware": ["item"],
   "factory_notes": "step-by-step notes a Bangladeshi factory needs to make the sample correctly",
   "estimated_cost": 0,
+  "target_price": 0,
+  "evidence": ["specific market facts from the data that prove demand, naming brand/product/price"],
+  "closest_existing": ["the 2-3 most similar products already sold in Bangladesh (brand + product)"],
+  "difference": "exactly what is different from those closest products",
   "uniqueness_score": 0,
-  "uniqueness_notes": "which existing products it is closest to and what makes it different",
-  "classifications": ["Potential Hero" | "Limited Model" | "Bulk Production" | "Test First" | "Winter Collection" | "Summer Collection" | "Monsoon Collection" | "Eid Collection" | "Wedding Collection" | "Puja Collection"]
+  "uniqueness_notes": "short summary of closest products and the difference",
+  "classifications": ["Potential Hero" | "Limited Model" | "Bulk Production" | "Test First" | "Winter Collection" | "Summer Collection" | "Monsoon Collection" | "Eid Collection" | "Wedding Collection" | "Puja Collection" | "Core Line" | "Premium Line"]
 }`;
+
+const RUBRIC = `Score each criterion 0-10, strictly. 10 is rare.
+- demand: is there hard evidence in the market data that people buy this type/price (sold-outs, many listings at that price, season insights, trends already arriving in Bangladesh)? Vague trend talk scores low.
+- uniqueness: how clearly different is it from the closest products already sold in Bangladesh? A recolour or small tweak of an existing product scores 0-3.
+- feasibility: can BlackBole's suppliers make it with their listed methods and materials, at the stated cost, without exotic tooling?
+- margin: at the target price, is the estimated cost realistic and the margin at or above target?
+- wearability: comfortable and practical for Bangladeshi heat, rain and roads; easy to style with what people wear (panjabi, shirts, jeans, saree, kurti).
+- hero: overall, could this become a best-seller that defines BlackBole for a season?
+A concept PASSES only if every criterion is at least 6 AND the total is at least 42 out of 60. Be harsh: most first ideas should fail.`;
+
+async function context(supabase: any, category: string | null) {
+  const [{ data: digest }, { data: existing }, { data: suppliers }, { data: settings }] = await Promise.all([
+    supabase.rpc("market_digest", { cat: category }),
+    supabase.from("models").select("code,name,category,concept,materials,status").order("created_at", { ascending: false }).limit(80),
+    supabase.from("suppliers").select("name,categories,strongest_in,construction_methods,upper_materials,linings,insoles,outsoles,custom_sole_mold,detailing,hardware,price_sandal_pu,price_sandal_leather,price_loafer_pu,price_loafer_leather,price_shoe_pu,price_shoe_leather").eq("active", true),
+    supabase.from("settings").select("value").eq("key", "pricing").maybeSingle(),
+  ]);
+  return {
+    digest: JSON.stringify(digest ?? {}),
+    existing: JSON.stringify(existing ?? []),
+    suppliers: JSON.stringify(suppliers ?? []),
+    margin: settings?.value?.target_margin_pct ?? 45,
+    overhead: settings?.value?.overhead_per_pair ?? 150,
+  };
+}
+
+async function critique(concepts: any[], ctx: any, brief: string) {
+  const text = await claude(`You are BlackBole's product review board. Review these concepts against the real market data and BlackBole's suppliers. ${RUBRIC}
+Target margin: ${ctx.margin}% after Tk ${ctx.overhead} overhead per pair.
+Brief: ${brief}
+
+MARKET DATA FOR THIS CATEGORY (real Bangladeshi products scraped from competitor stores, plus research notes):
+${ctx.digest}
+
+BLACKBOLE SUPPLIERS (what they can make):
+${ctx.suppliers}
+
+BLACKBOLE MODELS ALREADY IN DEVELOPMENT:
+${ctx.existing}
+
+CONCEPTS TO REVIEW (index = position):
+${JSON.stringify(concepts.map((c, i) => ({ index: i, ...c })))}
+
+Return ONLY a JSON array, one entry per concept: [{"index": 0, "scores": {"demand":0,"uniqueness":0,"feasibility":0,"margin":0,"wearability":0,"hero":0}, "total": 0, "pass": true, "verdict": "2-3 sentence honest verdict naming the closest competing product", "fix": "the single change that would most improve it"}]`, 5000);
+  return extractJson(text);
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -70,45 +120,71 @@ Deno.serve(async (req) => {
 
     if (action === "status") return json({ ai: !!Deno.env.get("ANTHROPIC_API_KEY"), model: MODEL });
 
-    const { data: research } = await supabase.from("research_items")
-      .select("kind,title,brand,category,gender,season,price,materials,description,sales_signal,tags")
-      .order("created_at", { ascending: false }).limit(120);
-    const { data: existing } = await supabase.from("models")
-      .select("code,name,category,concept,construction_method,materials").order("created_at", { ascending: false }).limit(80);
-    const { data: settings } = await supabase.from("settings").select("value").eq("key", "pricing").maybeSingle();
-    const researchText = JSON.stringify(research ?? []);
-    const existingText = JSON.stringify(existing ?? []);
-
     if (action === "generate_concepts") {
       const { category, gender, season, price_min, price_max, brief, count = 4 } = body;
-      const text = await claude(`Create ${count} new, unique BlackBole ${category} concepts.
-Gender: ${gender || "any"}. Season / occasion: ${season || "any"}. Retail price range: Tk ${price_min || "?"} - Tk ${price_max || "?"}.
-Extra brief from the team: ${brief || "none"}.
-Target margin ${settings?.value?.target_margin_pct ?? 45}% - keep estimated factory cost per pair (Tk) realistic for that.
+      const ctx = await context(supabase, category);
+      const candidates = Math.min(8, Number(count) + 3);
+      const briefText = `${category} for ${gender || "any"}, ${season || "any season"}, retail Tk ${price_min || "?"}-${price_max || "?"}. Team direction: ${brief || "none"}.`;
 
-MARKET RESEARCH LIBRARY (what already exists / sells in Bangladesh and global trends):
-${researchText}
+      // Stage 1: generate more candidates than needed (stage 2 is the "critique_concepts" action)
+      const genText = await claude(`Design ${candidates} new BlackBole ${category} concepts. ${briefText}
+Target margin ${ctx.margin}% after Tk ${ctx.overhead} overhead per pair, so estimated factory cost must leave that margin at the target price.
 
-BLACKBOLE MODELS ALREADY IN DEVELOPMENT OR LAUNCHED (do not repeat these):
-${existingText}
+Before designing, study the market data: which price bands are crowded, what sells out, which materials everyone uses, what the newest listings are, and what BlackBole already sells. Find the GAPS — things customers clearly want that nobody in Bangladesh offers well — and design into those gaps. Every concept must be meaningfully different from each other.
 
-Score uniqueness_score 0-100 honestly against the research library (100 = nothing like it in Bangladesh).
-Return ONLY a JSON array of ${count} objects, each with exactly this shape:
-${MODEL_FIELDS}`, 8000);
-      return json({ concepts: extractJson(text) });
+MARKET DATA FOR THIS CATEGORY (real Bangladeshi products scraped from competitor stores, plus research notes):
+${ctx.digest}
+
+BLACKBOLE SUPPLIERS (only design what these factories can make):
+${ctx.suppliers}
+
+BLACKBOLE MODELS ALREADY IN DEVELOPMENT (do not repeat):
+${ctx.existing}
+
+Return ONLY a JSON array of ${candidates} objects, each exactly this shape:
+${MODEL_FIELDS}`, 12000);
+      return json({ candidates: extractJson(genText), brief: briefText });
+    }
+
+    if (action === "critique_concepts") {
+      const { concepts: list, brief, category, count = 4 } = body;
+      const ctx = await context(supabase, category);
+      const reviews = await critique(list, ctx, brief);
+      const byIdx = new Map(reviews.map((r: any) => [r.index, r]));
+      const scored = list.map((c: any, i: number) => {
+        const r: any = byIdx.get(i) || {};
+        const s = r.scores || {};
+        const total = r.total ?? Object.values(s).reduce((a: number, b: any) => a + Number(b || 0), 0);
+        const pass = r.pass ?? (Object.values(s).every((v: any) => Number(v) >= 6) && total >= 42);
+        return { ...c, scores: s, hero_score: Math.round((Number(total) / 60) * 100), pass, verdict: r.verdict, fix: r.fix };
+      }).sort((a: any, b: any) => b.hero_score - a.hero_score);
+      const passed = scored.filter((c: any) => c.pass).slice(0, Number(count));
+      const rejected = scored.filter((c: any) => !passed.includes(c));
+      return json({ concepts: passed, rejected, reviewed: scored.length });
+    }
+
+    if (action === "review") {
+      const { model } = body;
+      const ctx = await context(supabase, model.category);
+      const [r] = await critique([model], ctx, `${model.category}, target price Tk ${model.target_price ?? "?"}`);
+      const s = r?.scores || {};
+      const total = r?.total ?? Object.values(s).reduce((a: number, b: any) => a + Number(b || 0), 0);
+      return json({ scores: s, hero_score: Math.round((Number(total) / 60) * 100), pass: r?.pass, verdict: r?.verdict, fix: r?.fix });
     }
 
     if (action === "tech_pack") {
       const { model } = body;
-      const text = await claude(`Complete and improve the full tech pack for this BlackBole model. Keep its name and core idea, fill every missing field, make the factory notes detailed and practical, and re-check uniqueness against the research.
+      const ctx = await context(supabase, model.category);
+      const text = await claude(`Complete and improve the full tech pack for this BlackBole model. Keep its name and core idea, fill every missing field, make the factory notes detailed and practical, and re-check evidence and uniqueness against the market data.
 
 MODEL: ${JSON.stringify(model)}
 
-MARKET RESEARCH LIBRARY: ${researchText}
-OTHER BLACKBOLE MODELS: ${existingText}
+MARKET DATA: ${ctx.digest}
+SUPPLIERS: ${ctx.suppliers}
+OTHER BLACKBOLE MODELS: ${ctx.existing}
 
 Return ONLY one JSON object with exactly this shape:
-${MODEL_FIELDS}`, 6000);
+${MODEL_FIELDS}`, 7000);
       return json({ model: extractJson(text) });
     }
 
@@ -124,11 +200,11 @@ MODEL: ${JSON.stringify({
 Rules:
 - viewBox="0 0 1200 520", white background rect, black line art (stroke #111, stroke-width 2, no fill except very light grey #f2f2f2 for sole areas).
 - Three views side by side with small uppercase labels under each: "LATERAL SIDE VIEW" (x 0-560), "TOP VIEW" (x 600-860), "OUTSOLE VIEW" (x 900-1180).
-- Draw the real shape of this ${model.category}: correct toe shape, heel height, sole thickness, straps/vamp/quarters, overlays.
+- Draw the real shape of this ${model.category}: correct toe shape, heel height, sole thickness, straps/vamp/quarters, overlays. It must look like a real shoe drawn by a pattern maker, with correct proportions (a men's shoe is roughly 2.7x longer than it is tall at the heel).
 - Show stitching lines as dashed strokes (stroke-dasharray="6 4"), hardware as small shapes, and outsole tread pattern.
 - Add 4-7 thin callout lines with short labels (font-family Arial, font-size 13) naming key parts and materials.
 - Title at top-left: model name, font-size 18, bold.
-Return ONLY the SVG markup, starting with <svg and ending with </svg>.`, 8000);
+Return ONLY the SVG markup, starting with <svg and ending with </svg>.`, 9000, "You are an expert footwear pattern maker and technical illustrator. You draw precise, proportionally correct technical flats in SVG.");
       const m = text.match(/<svg[\s\S]*<\/svg>/i);
       if (!m) throw new Error("AI did not return a sketch");
       return json({ svg: m[0] });
@@ -148,11 +224,12 @@ Return ONLY a JSON array sorted best first: [{"supplier_id": "", "score": 0-100,
 
     if (action === "uniqueness") {
       const { model } = body;
-      const text = await claude(`Score how unique this BlackBole model is versus the Bangladesh market research library and other BlackBole models.
+      const ctx = await context(supabase, model.category);
+      const text = await claude(`Score how unique this BlackBole model is versus the real Bangladeshi products in the market data and other BlackBole models.
 MODEL: ${JSON.stringify(model)}
-RESEARCH: ${researchText}
-OTHER MODELS: ${existingText}
-Return ONLY JSON: {"uniqueness_score": 0-100, "uniqueness_notes": "closest existing products and what makes it different, plus 1-2 ideas to make it more unique"}`, 1500);
+MARKET DATA: ${ctx.digest}
+OTHER MODELS: ${ctx.existing}
+Return ONLY JSON: {"uniqueness_score": 0-100, "uniqueness_notes": "closest existing products (brand + product + price) and what makes it different, plus 1-2 ideas to make it more unique"}`, 1500);
       return json(extractJson(text));
     }
 

@@ -17,7 +17,7 @@ export default function Pipeline() {
   const cls = params.get('class') || ''
 
   useEffect(() => {
-    supabase.from('models').select('id,code,name,category,gender,season,status,classifications,uniqueness_score,target_price,estimated_cost,images,sketch_svg,updated_at,suppliers(name)')
+    supabase.from('models').select('id,code,name,category,gender,season,status,classifications,uniqueness_score,hero_score,target_price,estimated_cost,images,sketch_svg,updated_at,suppliers(name)')
       .order('updated_at', { ascending: false }).then(({ data }) => { setModels(data || []); setLoading(false) })
   }, [])
 
@@ -63,7 +63,7 @@ export default function Pipeline() {
                     <div className="mcard-thumb">
                       {m.images?.[0] ? <img src={m.images[0]} alt="" /> : m.sketch_svg ? <Svg markup={m.sketch_svg} className="" /> : <span className="small muted">No sketch yet</span>}
                     </div>
-                    <div className="row between"><span className="code">{m.code}</span><span style={{ marginRight: 16 }}><ScoreBadge score={m.uniqueness_score} /></span></div>
+                    <div className="row between"><span className="code">{m.code}</span><span style={{ marginRight: 16 }} title="Hero score"><ScoreBadge score={m.hero_score ?? m.uniqueness_score} /></span></div>
                     <div className="mcard-name">{m.name}</div>
                     <div className="small muted" style={{ marginBottom: 6 }}>{[m.category, m.gender, m.suppliers?.name].filter(Boolean).join(', ')}</div>
                     <ClassTags list={m.classifications} />
@@ -76,7 +76,7 @@ export default function Pipeline() {
       ) : (
         <div className="card">
           <table className="table">
-            <thead><tr><th>Code</th><th>Model</th><th>Category</th><th>Status</th><th>Classification</th><th>Supplier</th><th>Target price</th><th>Unique</th><th>Updated</th></tr></thead>
+            <thead><tr><th>Code</th><th>Model</th><th>Category</th><th>Status</th><th>Classification</th><th>Supplier</th><th>Target price</th><th>Hero score</th><th>Updated</th></tr></thead>
             <tbody>
               {shown.filter((m) => showDropped || m.status !== 'dropped').map((m) => (
                 <tr key={m.id} className="click" onClick={() => nav(`/models/${m.id}`)}>
@@ -87,7 +87,7 @@ export default function Pipeline() {
                   <td><ClassTags list={m.classifications} /></td>
                   <td>{m.suppliers?.name || '—'}</td>
                   <td>{taka(m.target_price)}</td>
-                  <td><ScoreBadge score={m.uniqueness_score} /></td>
+                  <td><ScoreBadge score={m.hero_score} /></td>
                   <td className="small muted">{timeAgo(m.updated_at)}</td>
                 </tr>
               ))}

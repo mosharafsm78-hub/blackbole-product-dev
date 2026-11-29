@@ -1,30 +1,118 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Trash2, ImagePlus, ExternalLink } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Plus, Search, Trash2, ImagePlus, ExternalLink, RefreshCw } from 'lucide-react'
 import { supabase, uploadImage, logActivity } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { RESEARCH_KINDS, kindLabel, CATEGORIES, GENDERS, SEASONS, COMPETITORS, taka } from '../lib/constants'
-import { Page, Modal, Field, ChipSelect, useToast, Spinner, Stagger, Item } from '../components/ui'
+import { RESEARCH_KINDS, kindLabel, CATEGORIES, GENDERS, SEASONS, COMPETITORS, taka, timeAgo } from '../lib/constants'
+import { Page, Modal, Field, ChipSelect, useToast, Spinner } from '../components/ui'
 
+const PAGE = 48
 const blank = { kind: 'competitor_product', title: '', brand: '', category: '', gender: '', season: '', price: '', materials: '', description: '', sales_signal: '', image_url: '', source_url: '', tags: [] }
+
+function Scanner({ onDone }) {
+  const toast = useToast()
+  const [sources, setSources] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [add, setAdd] = useState({ domain: '', brand: '' })
+  const load = () => supabase.from('scan_sources').select('*').order('last_count', { ascending: false, nullsFirst: false }).then(({ data }) => setSources(data || []))
+  useEffect(() => { load() }, [])
+
+  const run = async () => {
+    setBusy(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('scan', { body: {} })
+      if (error) throw error
+      const ok = (data.results || []).filter((r) => !r.error)
+      toast(`Scan finished: ${ok.reduce((a, r) => a + r.footwear, 0).toLocaleString()} footwear products from ${ok.length} stores`)
+      logActivity('ran the market scanner')
+      load(); onDone()
+    } catch (e) { toast(e.message, 'error') }
+    setBusy(false)
+  }
+
+  const addSource = async () => {
+    const domain = add.domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim()
+    if (!domain || !add.brand) return toast('Add the store address and brand name', 'error')
+    const { error } = await supabase.from('scan_sources').insert({ domain, brand: add.brand })
+    if (error) return toast(error.message, 'error')
+    setAdd({ domain: '', brand: '' }); load()
+  }
+
+  const toggle = async (s) => { await supabase.from('scan_sources').update({ enabled: !s.enabled }).eq('id', s.id); load() }
+
+  return (
+    <div className="card card-pad" style={{ marginBottom: 16 }}>
+      <div className="row between wrap">
+        <div>
+          <h3 style={{ margin: 0 }}>Market scanner</h3>
+          <p className="small muted" style={{ margin: '4px 0 0', maxWidth: '70ch' }}>Pulls every shoe, sandal and boot from competitor online stores with price, discount, stock and launch date. Run it every week to catch new launches and sell-outs.</p>
+        </div>
+        <button className="btn primary" onClick={run} disabled={busy}>{busy ? <><Spinner /> Scanning stores…</> : <><RefreshCw size={15} /> Scan all stores now</>}</button>
+      </div>
+      <table className="table" style={{ marginTop: 12 }}>
+        <thead><tr><th>Brand</th><th>Store</th><th>Footwear found</th><th>Last scan</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {sources.map((s) => (
+            <tr key={s.id} style={{ opacity: s.enabled ? 1 : .5 }}>
+              <td><b>{s.brand}</b>{s.is_own && <span className="tag pencil" style={{ marginLeft: 6 }}>Our store</span>}</td>
+              <td className="small">{s.domain}</td>
+              <td>{s.last_count ?? '—'}</td>
+              <td className="small muted">{s.last_scan ? timeAgo(s.last_scan) : 'Never'}</td>
+              <td className="small">{s.last_error ? <span style={{ color: 'var(--cut)' }}>{s.last_error.slice(0, 60)}</span> : s.last_scan ? 'OK' : '—'}</td>
+              <td><button className="btn ghost sm" onClick={() => toggle(s)}>{s.enabled ? 'Pause' : 'Resume'}</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="row wrap" style={{ marginTop: 12 }}>
+        <input className="input" style={{ width: 240 }} placeholder="Store address, e.g. brandname.com" value={add.domain} onChange={(e) => setAdd({ ...add, domain: e.target.value })} />
+        <input className="input" style={{ width: 180 }} placeholder="Brand name" value={add.brand} onChange={(e) => setAdd({ ...add, brand: e.target.value })} />
+        <button className="btn ghost sm" onClick={addSource}><Plus size={14} /> Add store</button>
+        <span className="small muted">Works with stores built on Shopify.</span>
+      </div>
+    </div>
+  )
+}
 
 export default function Research() {
   const { profile } = useAuth()
   const toast = useToast()
   const [items, setItems] = useState([])
+  const [count, setCount] = useState(0)
+  const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [kind, setKind] = useState('')
   const [cat, setCat] = useState('')
+  const [brand, setBrand] = useState('')
+  const [stock, setStock] = useState('')
+  const [sort, setSort] = useState('newest')
   const [q, setQ] = useState('')
+  const [page, setPage] = useState(0)
   const [edit, setEdit] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [showScanner, setShowScanner] = useState(false)
 
-  const load = () => supabase.from('research_items').select('*').order('created_at', { ascending: false }).then(({ data }) => { setItems(data || []); setLoading(false) })
-  useEffect(() => { load() }, [])
+  const loadStats = () => supabase.rpc('research_stats').then(({ data }) => setStats(data))
 
-  const shown = useMemo(() => items.filter((i) =>
-    (!kind || i.kind === kind) && (!cat || i.category === cat) &&
-    (!q || `${i.title} ${i.brand} ${i.materials} ${i.description} ${i.tags?.join(' ')}`.toLowerCase().includes(q.toLowerCase()))
-  ), [items, kind, cat, q])
+  const load = useCallback(async (p = 0) => {
+    setLoading(true)
+    let query = supabase.from('research_items').select('*', { count: 'exact' })
+    if (kind) query = query.eq('kind', kind)
+    if (cat) query = query.eq('category', cat)
+    if (brand) query = query.eq('brand', brand)
+    if (stock === 'sold') query = query.eq('in_stock', false)
+    if (stock === 'discount') query = query.not('compare_price', 'is', null)
+    const qs = q.replace(/[,()%*]/g, ' ').trim()
+    if (qs) query = query.or(`title.ilike.%${qs}%,materials.ilike.%${qs}%,description.ilike.%${qs}%`)
+    if (sort === 'newest') query = query.order('launched_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
+    if (sort === 'price_low') query = query.order('price', { ascending: true, nullsFirst: false })
+    if (sort === 'price_high') query = query.order('price', { ascending: false, nullsFirst: false })
+    const { data, count: c } = await query.range(p * PAGE, p * PAGE + PAGE - 1)
+    setItems((prev) => (p === 0 ? data || [] : [...prev, ...(data || [])]))
+    setCount(c || 0); setPage(p); setLoading(false)
+  }, [kind, cat, brand, stock, sort, q])
+
+  useEffect(() => { loadStats() }, [])
+  useEffect(() => { const t = setTimeout(() => load(0), q ? 300 : 0); return () => clearTimeout(t) }, [load, q])
 
   const save = async () => {
     if (!edit.title) return toast('Add a title', 'error')
@@ -38,14 +126,14 @@ export default function Research() {
     if (res.error) return toast(res.error.message, 'error')
     if (!row.id) logActivity(`added research: ${row.title}`)
     toast('Saved to the library')
-    setEdit(null); load()
+    setEdit(null); load(0); loadStats()
   }
 
   const remove = async (id) => {
     if (!confirm('Delete this research item?')) return
     const { error } = await supabase.from('research_items').delete().eq('id', id)
     if (error) return toast(error.message, 'error')
-    setEdit(null); load()
+    setEdit(null); load(0); loadStats()
   }
 
   const onImage = async (e) => {
@@ -54,91 +142,124 @@ export default function Research() {
     try { const url = await uploadImage(f, 'research'); setEdit((x) => ({ ...x, image_url: url })) } catch (err) { toast(err.message, 'error') }
     setBusy(false)
   }
-
   const set = (k) => (e) => setEdit((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
 
   return (
-    <Page title="Research Library" sub="Everything the team knows about the market. The Design Studio reads this before creating any concept."
-      actions={<button className="btn leather" onClick={() => setEdit({ ...blank })}><Plus size={16} /> Add research</button>}>
+    <Page title="Research library" sub="Every shoe the market sells, plus season insights and global trends. The design studio and review board read all of it."
+      actions={<>
+        <button className="btn ghost" onClick={() => setShowScanner((x) => !x)}><RefreshCw size={15} /> Market scanner</button>
+        <button className="btn primary" onClick={() => setEdit({ ...blank })}><Plus size={16} /> Add research</button>
+      </>}>
+
+      {stats && (
+        <p className="headline" style={{ fontSize: 20 }}>
+          <b>{stats.products.toLocaleString()}</b> footwear products tracked from <b>{stats.brands.length}</b> brands, plus {(stats.kinds.season_insight || 0) + (stats.kinds.global_trend || 0) + (stats.kinds.market_note || 0)} market insights.
+        </p>
+      )}
+      {stats && (
+        <div className="track" style={{ gridTemplateColumns: `repeat(${Math.min(8, stats.categories.length)}, minmax(0,1fr))`, marginBottom: 16 }}>
+          {stats.categories.slice(0, 8).map((c) => (
+            <button key={c.category} className={`stage ${cat === c.category ? 'has' : ''}`} style={{ border: 0, borderRight: '1px solid var(--rule)', background: 'none', textAlign: 'left', cursor: 'pointer', font: 'inherit' }} onClick={() => setCat(cat === c.category ? '' : c.category)}>
+              <div className="stage-n">Median {taka(c.median_price)}</div>
+              <div className="stage-name" style={{ minHeight: 0 }}>{c.category}</div>
+              <div className="stage-count" style={{ fontSize: 26 }}>{c.n.toLocaleString()}</div>
+              <span className="tick" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {showScanner && <Scanner onDone={() => { load(0); loadStats() }} />}
+
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div className="row wrap" style={{ gap: 10 }}>
           <div style={{ position: 'relative', flex: '1 1 240px' }}>
             <Search size={15} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--ink-3)' }} />
-            <input className="input" style={{ paddingLeft: 34 }} placeholder="Search title, brand, material…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input" style={{ paddingLeft: 34 }} placeholder="Search name, material, description" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <select className="input" style={{ width: 180 }} value={cat} onChange={(e) => setCat(e.target.value)}>
-            <option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          <select className="input" style={{ width: 170 }} value={brand} onChange={(e) => setBrand(e.target.value)}>
+            <option value="">All brands</option>{(stats?.brands || []).map((b) => <option key={b.brand} value={b.brand}>{b.brand} ({b.n})</option>)}
+          </select>
+          <select className="input" style={{ width: 160 }} value={cat} onChange={(e) => setCat(e.target.value)}>
+            <option value="">All categories</option>{(stats?.categories || []).map((c) => <option key={c.category} value={c.category}>{c.category}</option>)}
+          </select>
+          <select className="input" style={{ width: 170 }} value={stock} onChange={(e) => setStock(e.target.value)}>
+            <option value="">Any stock</option><option value="sold">Sold out (demand signal)</option><option value="discount">Discounted</option>
+          </select>
+          <select className="input" style={{ width: 150 }} value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="newest">Newest first</option><option value="price_low">Price low to high</option><option value="price_high">Price high to low</option>
           </select>
         </div>
         <div className="chips" style={{ marginTop: 12 }}>
-          <button className={`chip ${!kind ? 'on' : ''}`} onClick={() => setKind('')}>All ({items.length})</button>
+          <button className={`chip ${!kind ? 'on' : ''}`} onClick={() => setKind('')}>All</button>
           {RESEARCH_KINDS.map((k) => (
-            <button key={k.key} className={`chip ${kind === k.key ? 'on' : ''}`} onClick={() => setKind(k.key)}>
-              {k.label} ({items.filter((i) => i.kind === k.key).length})
-            </button>
+            <button key={k.key} className={`chip ${kind === k.key ? 'on' : ''}`} onClick={() => setKind(k.key)}>{k.label} ({stats?.kinds?.[k.key] || 0})</button>
           ))}
         </div>
       </div>
 
-      {loading ? <div className="empty"><Spinner /></div> : shown.length === 0 ? (
-        <div className="card empty">
-          <span className="serif">The library is empty</span>
-          Add competitor products, season best-sellers, global trends and your own past models.<br />The more you add, the more unique the concepts get.
-        </div>
+      <div className="small muted" style={{ marginBottom: 10 }}>{count.toLocaleString()} results</div>
+      {items.length === 0 && !loading ? (
+        <div className="card empty"><span className="serif">Nothing matches</span>Change the filters, or run the market scanner.</div>
       ) : (
-        <Stagger className="grid g3">
-          {shown.map((i) => (
-            <Item key={i.id} className="manila" style={{ overflow: 'hidden', cursor: 'pointer' }} onClick={() => setEdit({ ...blank, ...i, price: i.price ?? '' })}>
-              {i.image_url
-                ? <div style={{ height: 170, background: `#fff url(${i.image_url}) center/contain no-repeat`, borderBottom: '1px solid var(--manila-edge)' }} />
-                : null}
-              <div className="card-pad">
-                <div className="row between">
-                  <span className="tag leather">{kindLabel(i.kind)}</span>
-                  {i.price && <b className="small">{taka(i.price)}</b>}
+        <div className="grid g4">
+          {items.map((i) => (
+            <div key={i.id} className="manila" style={{ overflow: 'hidden', cursor: 'pointer' }} onClick={() => setEdit({ ...blank, ...i, price: i.price ?? '' })}>
+              {i.image_url && <div style={{ height: 160, background: `#fff url(${i.image_url}) center/contain no-repeat`, borderBottom: '1px solid var(--manila-edge)' }} />}
+              <div className="card-pad" style={{ padding: 14 }}>
+                <div className="row between" style={{ paddingRight: 16 }}>
+                  <span className="small" style={{ fontWeight: 650 }}>{i.brand}</span>
+                  {i.price ? <span className="small"><b>{taka(i.price)}</b>{i.compare_price > i.price && <s className="muted" style={{ marginLeft: 4 }}>{taka(i.compare_price)}</s>}</span> : null}
                 </div>
-                <div style={{ fontWeight: 700, fontSize: 15, margin: '10px 0 4px', fontVariationSettings: "'wdth' 108" }}>{i.title}</div>
-                <div className="small muted">{[i.brand, i.category, i.gender, i.season].filter(Boolean).join(', ')}</div>
-                {i.materials && <div className="small" style={{ marginTop: 8 }}><b>Materials:</b> {i.materials}</div>}
-                {i.sales_signal && <div className="small" style={{ marginTop: 4 }}><b>Sales signal:</b> {i.sales_signal}</div>}
-                {i.description && <p className="small muted" style={{ margin: '8px 0 0', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.description}</p>}
+                <div style={{ fontWeight: 650, margin: '6px 0 4px', lineHeight: 1.3 }}>{i.title}</div>
+                <div className="tags" style={{ marginTop: 6 }}>
+                  <span className="tag">{kindLabel(i.kind)}</span>
+                  {i.category && <span className="tag">{i.category}</span>}
+                  {i.in_stock === false && <span className="tag red">Sold out</span>}
+                </div>
+                {i.materials && <div className="small muted" style={{ marginTop: 6 }}>{i.materials}</div>}
+                {!i.ext_id && i.description && <p className="small muted" style={{ margin: '6px 0 0', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.description}</p>}
               </div>
-            </Item>
+            </div>
           ))}
-        </Stagger>
+        </div>
+      )}
+      {items.length < count && (
+        <div style={{ textAlign: 'center', marginTop: 18 }}>
+          <button className="btn ghost" onClick={() => load(page + 1)} disabled={loading}>{loading ? <Spinner /> : `Show more (${(count - items.length).toLocaleString()} left)`}</button>
+        </div>
       )}
 
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit research' : 'Add research'}
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Research entry' : 'Add research'}
         footer={<>
           {edit?.id && profile?.role === 'admin' && <button className="btn danger" style={{ marginRight: 'auto' }} onClick={() => remove(edit.id)}><Trash2 size={15} /> Delete</button>}
           <button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
-          <button className="btn leather" onClick={save} disabled={busy}>{busy ? <Spinner /> : 'Save'}</button>
+          <button className="btn primary" onClick={save} disabled={busy}>{busy ? <Spinner /> : 'Save'}</button>
         </>}>
         {edit && <>
+          {edit.image_url && <img src={edit.image_url} alt="" style={{ maxHeight: 220, display: 'block', margin: '0 auto 14px', border: '1px solid var(--rule)' }} />}
+          {edit.ext_id && <div className="notice" style={{ marginBottom: 14 }}>Pulled by the market scanner. {edit.sales_signal} {edit.last_seen && `Last seen ${timeAgo(edit.last_seen)}.`}</div>}
           <Field label="Type"><ChipSelect single options={RESEARCH_KINDS.map((k) => k.label)} value={kindLabel(edit.kind)} onChange={(v) => v && setEdit((x) => ({ ...x, kind: RESEARCH_KINDS.find((k) => k.label === v).key }))} /></Field>
-          <Field label="Title" hint="e.g. Zuqo braided leather slide, or 'Chunky loafers sell fast in winter'"><input className="input" value={edit.title} onChange={set('title')} /></Field>
+          <Field label="Title"><input className="input" value={edit.title} onChange={set('title')} /></Field>
           <div className="grid g2">
             <Field label="Brand">
               <input className="input" list="brands" value={edit.brand || ''} onChange={set('brand')} />
               <datalist id="brands">{COMPETITORS.map((c) => <option key={c} value={c} />)}<option value="BlackBole" /></datalist>
             </Field>
             <Field label="Price (Tk)"><input className="input" type="number" value={edit.price} onChange={set('price')} /></Field>
-            <Field label="Category"><select className="input" value={edit.category || ''} onChange={set('category')}><option value="">—</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
-            <Field label="Gender"><select className="input" value={edit.gender || ''} onChange={set('gender')}><option value="">—</option>{GENDERS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="Category"><select className="input" value={edit.category || ''} onChange={set('category')}><option value="">—</option>{[...new Set([...CATEGORIES, edit.category].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="For"><select className="input" value={edit.gender || ''} onChange={set('gender')}><option value="">—</option>{GENDERS.map((c) => <option key={c}>{c}</option>)}</select></Field>
             <Field label="Season"><select className="input" value={edit.season || ''} onChange={set('season')}><option value="">—</option>{SEASONS.map((c) => <option key={c}>{c}</option>)}</select></Field>
-            <Field label="Materials"><input className="input" value={edit.materials || ''} onChange={set('materials')} placeholder="Upper, sole…" /></Field>
+            <Field label="Materials"><input className="input" value={edit.materials || ''} onChange={set('materials')} /></Field>
           </div>
-          <Field label="Sales signal" hint="How well it sells: best-seller, sold out, slow, many reviews, long-running ad…"><input className="input" value={edit.sales_signal || ''} onChange={set('sales_signal')} /></Field>
-          <Field label="Notes / description"><textarea className="input" value={edit.description || ''} onChange={set('description')} /></Field>
+          <Field label="Sales signal" hint="Best-seller, sold out, slow, many reviews, long-running ad"><input className="input" value={edit.sales_signal || ''} onChange={set('sales_signal')} /></Field>
+          <Field label="Notes or description"><textarea className="input" value={edit.description || ''} onChange={set('description')} /></Field>
           <div className="grid g2">
             <Field label="Source link"><div className="row"><input className="input" value={edit.source_url || ''} onChange={set('source_url')} />{edit.source_url && <a className="icon-btn" href={edit.source_url} target="_blank" rel="noreferrer"><ExternalLink size={16} /></a>}</div></Field>
             <Field label="Tags" hint="Comma separated"><input className="input" value={(edit.tags || []).join(', ')} onChange={(e) => setEdit((x) => ({ ...x, tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) }))} /></Field>
           </div>
           <Field label="Photo">
-            <div className="row">
-              <label className="btn ghost sm" style={{ cursor: 'pointer' }}><ImagePlus size={15} /> Upload photo<input type="file" accept="image/*" hidden onChange={onImage} /></label>
-              {edit.image_url && <img src={edit.image_url} alt="" style={{ height: 60, borderRadius: 8, border: '1px solid var(--line)' }} />}
-            </div>
+            <label className="btn ghost sm" style={{ cursor: 'pointer', width: 'fit-content' }}><ImagePlus size={15} /> Upload photo<input type="file" accept="image/*" hidden onChange={onImage} /></label>
           </Field>
         </>}
       </Modal>

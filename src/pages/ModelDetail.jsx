@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import { CATEGORIES, GENDERS, SEASONS, CLASSIFICATIONS, STATUSES, statusLabel, taka, timeAgo } from '../lib/constants'
 import { rankSuppliers, marginFor } from '../lib/match'
 import { Page, Field, ChipSelect, ListInput, useToast, Spinner, ScoreBadge, ClassTags, StatusTag, Svg, Modal } from '../components/ui'
+import { Scorecard } from './Studio'
 
 const TABS = ['Tech pack', 'Sketch and photos', 'Supplier match', 'Quotes', 'History']
 const MAT_PARTS = [['upper', 'Upper'], ['lining', 'Lining'], ['insole', 'Insole / footbed'], ['midsole', 'Midsole'], ['outsole', 'Outsole'], ['hardware', 'Hardware'], ['thread_and_trims', 'Thread & trims']]
@@ -116,6 +117,17 @@ export default function ModelDetail() {
     setBusy('')
   }
 
+  const aiReview = async () => {
+    if (dirty && !(await save(null, null))) return
+    setBusy('review')
+    try {
+      const r = await callAI('review', { model: m })
+      await save({ hero_score: r.hero_score, scores: r.scores, verdict: r.verdict, evidence: { ...(m.evidence || {}), fix: r.fix } }, r.pass ? 'Passed the review board' : 'Did not pass the review board')
+      logActivity(`ran the review board (hero score ${r.hero_score})`, { model_id: id }); loadActivity()
+    } catch (e) { toast(e.message, 'error') }
+    setBusy('')
+  }
+
   const aiSketch = async () => {
     if (dirty && !(await save(null, null))) return
     setBusy('sketch')
@@ -215,6 +227,7 @@ export default function ModelDetail() {
         <StatusTag status={m.status} label={statusLabel(m.status)} />
         <ClassTags list={m.classifications} />
         <span className="row small muted" style={{ gap: 6 }}>Uniqueness <ScoreBadge score={m.uniqueness_score} /></span>
+        {m.hero_score != null && <span className="row small muted" style={{ gap: 6 }}>Hero score <ScoreBadge score={m.hero_score} /></span>}
       </div>
 
       <div className="tabs" role="tablist">
@@ -258,6 +271,20 @@ export default function ModelDetail() {
             </div>
 
             <div className="grid" style={{ gap: 16 }}>
+              <div className="card card-pad">
+                <div className="row between" style={{ marginBottom: 10 }}>
+                  <h3 style={{ margin: 0 }}>Hero review</h3>
+                  <button className="btn ghost sm" onClick={aiReview} disabled={!!busy}>{busy === 'review' ? <Spinner /> : <Star size={14} />} {m.scores ? 'Review again' : 'Run review board'}</button>
+                </div>
+                {m.scores ? <Scorecard scores={m.scores} hero={m.hero_score} /> : <p className="small muted" style={{ margin: 0 }}>Not reviewed yet. The board scores demand, uniqueness, supplier fit, margin, wearability and hero potential against the market data.</p>}
+                {m.verdict && <p className="small" style={{ marginBottom: 0 }}>{m.verdict}</p>}
+                {m.evidence?.fix && <p className="small" style={{ marginBottom: 0 }}><b>Fix:</b> {m.evidence.fix}</p>}
+                {m.evidence?.evidence?.length > 0 && (<>
+                  <div className="small" style={{ fontWeight: 650, marginTop: 10 }}>Market evidence</div>
+                  <ul className="small" style={{ margin: '4px 0 0', paddingLeft: 18, lineHeight: 1.6 }}>{m.evidence.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul>
+                </>)}
+                {m.evidence?.closest_existing?.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}><b>Closest products:</b> {m.evidence.closest_existing.join('; ')}</p>}
+              </div>
               <div className="card card-pad">
                 <h3>Basics</h3>
                 <Field label="Category"><select className="input" value={m.category} onChange={(e) => set('category', e.target.value)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
