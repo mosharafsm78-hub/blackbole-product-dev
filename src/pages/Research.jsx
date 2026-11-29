@@ -3,7 +3,7 @@ import { Plus, Search, Trash2, ImagePlus, ExternalLink, RefreshCw } from 'lucide
 import { supabase, uploadImage, logActivity } from '../lib/supabase'
 import { scanSource } from '../lib/scanner'
 import { useAuth } from '../lib/auth'
-import { RESEARCH_KINDS, kindLabel, CATEGORIES, GENDERS, SEASONS, COMPETITORS, taka, timeAgo } from '../lib/constants'
+import { RESEARCH_KINDS, kindLabel, CATEGORIES, GENDERS, SEASONS, COMPETITORS, taka, money, timeAgo } from '../lib/constants'
 import { Page, Modal, Field, ChipSelect, useToast, Spinner } from '../components/ui'
 
 const PAGE = 48
@@ -139,6 +139,7 @@ export default function Research() {
   const [showScanner, setShowScanner] = useState(false)
   const [showIntel, setShowIntel] = useState(true)
   const [tier, setTier] = useState('')
+  const [region, setRegion] = useState('')
 
   const loadStats = () => supabase.rpc('research_stats').then(({ data }) => setStats(data))
 
@@ -149,6 +150,7 @@ export default function Research() {
     if (cat) query = query.eq('category', cat)
     if (brand) query = query.eq('brand', brand)
     if (tier) query = query.eq('quality_tier', tier)
+    if (region) query = query.eq('region', region)
     if (stock === 'sold') query = query.eq('in_stock', false)
     if (stock === 'discount') query = query.not('compare_price', 'is', null)
     const qs = q.replace(/[,()%*]/g, ' ').trim()
@@ -159,7 +161,7 @@ export default function Research() {
     const { data, count: c } = await query.range(p * PAGE, p * PAGE + PAGE - 1)
     setItems((prev) => (p === 0 ? data || [] : [...prev, ...(data || [])]))
     setCount(c || 0); setPage(p); setLoading(false)
-  }, [kind, cat, brand, stock, sort, q, tier])
+  }, [kind, cat, brand, stock, sort, q, tier, region])
 
   useEffect(() => { loadStats() }, [])
   useEffect(() => { const t = setTimeout(() => load(0), q ? 300 : 0); return () => clearTimeout(t) }, [load, q])
@@ -238,6 +240,9 @@ export default function Research() {
           <select className="input" style={{ width: 170 }} value={stock} onChange={(e) => setStock(e.target.value)}>
             <option value="">Any stock</option><option value="sold">Sold out (demand signal)</option><option value="discount">Discounted</option>
           </select>
+          <select className="input" style={{ width: 170 }} value={region} onChange={(e) => setRegion(e.target.value)}>
+            <option value="">All regions</option>{['Bangladesh', 'India', 'Pakistan', 'South-East Asia', 'East Asia', 'Europe', 'USA/Americas', 'Oceania'].map((r) => <option key={r}>{r}</option>)}
+          </select>
           <select className="input" style={{ width: 150 }} value={tier} onChange={(e) => setTier(e.target.value)}>
             <option value="">Any quality</option><option value="premium">Premium</option><option value="mid">Mid</option><option value="value">Value</option>
           </select>
@@ -264,11 +269,11 @@ export default function Research() {
               <div className="card-pad" style={{ padding: 14 }}>
                 <div className="row between" style={{ paddingRight: 16 }}>
                   <span className="small" style={{ fontWeight: 650 }}>{i.brand}</span>
-                  {i.price ? <span className="small"><b>{taka(i.price)}</b>{i.compare_price > i.price && <s className="muted" style={{ marginLeft: 4 }}>{taka(i.compare_price)}</s>}</span> : null}
+                  {i.price ? <span className="small"><b>{money(i.price, i.currency)}</b>{i.compare_price > i.price && <s className="muted" style={{ marginLeft: 4 }}>{money(i.compare_price, i.currency)}</s>}</span> : null}
                 </div>
                 <div style={{ fontWeight: 650, margin: '6px 0 4px', lineHeight: 1.3 }}>{i.title}</div>
                 <div className="tags" style={{ marginTop: 6 }}>
-                  <span className="tag">{kindLabel(i.kind)}</span>
+                  <span className={`tag ${i.kind === 'foreign_product' ? 'blue' : ''}`}>{i.kind === 'foreign_product' ? i.region : kindLabel(i.kind)}</span>
                   {i.category && <span className="tag">{i.category}</span>}
                   {i.quality_tier && <span className={`tag ${i.quality_tier === 'premium' ? 'olive' : i.quality_tier === 'mid' ? 'amber' : ''}`}>{i.quality_tier}</span>}
                   {i.in_stock === false && <span className="tag red">Sold out</span>}

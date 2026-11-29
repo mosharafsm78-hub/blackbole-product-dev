@@ -27,6 +27,7 @@ export const RESEARCH_KINDS = [
   { key: 'global_trend', label: 'Global Trend' },
   { key: 'own_model', label: 'BlackBole Past Model' },
   { key: 'market_note', label: 'Market Note' },
+  { key: 'foreign_product', label: 'Foreign Brand' },
 ]
 export const kindLabel = (k) => RESEARCH_KINDS.find((s) => s.key === k)?.label ?? k
 
@@ -40,6 +41,7 @@ export const OUTSOLES = ['Rubber', 'TPR', 'EVA', 'PU', 'Leather', 'Crepe', 'Phyl
 export const DETAILING = ['Hand Stitching', 'Decorative Stitching', 'Embossing', 'Perforation', 'Laser Cutting', 'Padding', 'Printing', 'Weaving / Braiding']
 export const HARDWARE = ['Buckles', 'Metal Logos', 'Chains', 'Tassels', 'Horsebits', 'Eyelets', 'Rivets', 'Zips']
 
+export const money = (n, cur = 'BDT') => (n === null || n === undefined || n === '' || isNaN(n)) ? '—' : cur === 'BDT' ? `Tk ${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : `${cur} ${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 export const taka = (n) => (n === null || n === undefined || n === '' || isNaN(n)) ? '—' : `Tk ${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 export const timeAgo = (d) => {
   const s = (Date.now() - new Date(d).getTime()) / 1000

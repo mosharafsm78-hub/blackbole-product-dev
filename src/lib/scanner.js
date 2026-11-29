@@ -113,16 +113,17 @@ function toRows(items, src) {
     const mats = materials(hay)
     const signals = []
     if (!anyAvail) signals.push('Sold out on all sizes')
-    if (compare && price && compare > price) signals.push(`Discounted ${Math.round((1 - price / compare) * 100)}% from Tk ${compare}`)
+    if (compare && price && compare > price) signals.push(`Discounted ${Math.round((1 - price / compare) * 100)}% from ${src.currency && src.currency !== 'BDT' ? src.currency + ' ' : 'Tk '}${compare}`)
     if (p.published_at) signals.push(`Listed ${p.published_at.slice(0, 10)}`)
     return {
       ext_id: `${src.domain}:${p.id}`,
-      kind: src.is_own ? 'own_model' : 'competitor_product',
+      kind: src.is_own ? 'own_model' : (src.region && src.region !== 'Bangladesh') ? 'foreign_product' : 'competitor_product',
+      region: src.region || 'Bangladesh', currency: src.currency || 'BDT',
       title: p.title?.slice(0, 200), brand: src.brand,
       category: category(`${p.product_type} ${p.title} ${(p.tags || []).join(' ')}`),
       gender: gender(hay), price, compare_price: compare, in_stock: anyAvail,
       materials: [spec.upper && `Upper ${spec.upper}`, spec.outsole && `Sole ${spec.outsole}`].filter(Boolean).join('; ') || mats,
-      spec, quality_tier: tierOf(spec, mats, price),
+      spec, quality_tier: tierOf(spec, mats, (src.currency || 'BDT') === 'BDT' ? price : null),
       description: [desc, sizes ? `Sizes/options: ${sizes}` : ''].filter(Boolean).join(' ').slice(0, 900),
       sales_signal: signals.join('. ') || null,
       image_url: p.images?.[0]?.src ?? null,
