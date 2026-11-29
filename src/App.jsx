@@ -16,6 +16,7 @@ import Quotes from './pages/Quotes'
 import Team from './pages/Team'
 import Settings from './pages/Settings'
 import Share from './pages/Share'
+import TeamView from './pages/TeamView'
 import PrintPack from './pages/PrintPack'
 
 function Gate() {
@@ -50,6 +51,7 @@ export default function App() {
       <ToastProvider>
         <Routes>
           <Route path="/share/:token" element={<Share />} />
+          <Route path="/team/:token" element={<TeamView />} />
           <Route path="*" element={<AuthProvider><Gate /></AuthProvider>} />
         </Routes>
       </ToastProvider>

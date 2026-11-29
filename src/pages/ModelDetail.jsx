@@ -205,7 +205,10 @@ export default function ModelDetail() {
     nav('/models')
   }
 
-  const copyShare = () => { navigator.clipboard.writeText(shareUrl(m.share_token)); toast('Supplier link copied') }
+  const copyShare = () => { navigator.clipboard.writeText(shareUrl(m.share_token)); toast('Supplier link copied (no prices or costing)') }
+  const teamUrl = `${window.location.origin}/team/${m.team_token}`
+  const copyTeam = () => { navigator.clipboard.writeText(teamUrl); toast('Team link copied (includes costing)') }
+  const waTeam = () => window.open(`https://wa.me/?text=${encodeURIComponent(`New BlackBole product: ${m.name} (${m.code}). Full brief with pictures, materials, who it is for and costing: ${teamUrl}`)}`, '_blank')
 
   const assigned = supplierById(m.assigned_supplier_id)
   const aiScores = Object.fromEntries((m.match_results || []).map((r) => [r.supplier_id, r]))
@@ -220,6 +223,8 @@ export default function ModelDetail() {
           {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
         <button className="btn ghost sm" onClick={copyShare}><Link2 size={14} /> Supplier link</button>
+        <button className="btn ghost sm" onClick={copyTeam}><Link2 size={14} /> Team link</button>
+        <button className="btn ghost sm" onClick={waTeam}>Send to team on WhatsApp</button>
         <a className="btn ghost sm" href={`/models/${id}/print`} target="_blank" rel="noreferrer"><Printer size={14} /> Print / PDF</a>
         <button className="btn leather" onClick={() => save()} disabled={!dirty}><Save size={15} /> {dirty ? 'Save changes' : 'Saved'}</button>
       </>}>
