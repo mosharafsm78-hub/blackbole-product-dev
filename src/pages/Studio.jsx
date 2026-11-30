@@ -1,3 +1,4 @@
+import { priceCheck, withDefaults } from '../lib/pricing'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -54,29 +55,43 @@ export function modelRowFromConcept(c, form, userId) {
 
 export function Costing({ c }) {
   if (!c) return null
-  const tk = (n) => `Tk ${Number(n).toLocaleString('en-IN')}`
+  const tk = (n) => `Tk ${Math.round(Number(n)).toLocaleString('en-IN')}`
+  const pc = priceCheck(c.selling_price, c.estimated_cost, c.standard)
+  const over = c.estimated_cost && c.estimated_cost > pc.maxFactory
   return (
     <div style={{ margin: '0 0 12px', padding: '10px 12px', background: 'var(--manila)', border: '1px solid var(--line)', borderRadius: 4 }}>
       <div className="small" style={{ fontWeight: 700, marginBottom: 6 }}>Costing and price</div>
       <table className="table small" style={{ margin: 0 }}>
         <tbody>
           {(c.breakdown || []).map(([k, v]) => <tr key={k}><td>{k}</td><td style={{ textAlign: 'right' }}>{tk(v)}</td></tr>)}
-          <tr><td><b>Estimated factory cost</b></td><td style={{ textAlign: 'right' }}><b>{tk(c.estimated_cost)}</b></td></tr>
-          <tr><td>Target quote from supplier</td><td style={{ textAlign: 'right' }}>{tk(c.target_quote)}</td></tr>
-          <tr><td>Highest supplier price we can accept</td><td style={{ textAlign: 'right', color: 'var(--cut)' }}><b>{tk(c.max_accept)}</b></td></tr>
+          {c.estimated_cost ? <tr><td><b>Estimated factory cost</b></td><td style={{ textAlign: 'right' }}><b>{tk(c.estimated_cost)}</b> <span className="muted">({pc.actualCostPct}% of price)</span></td></tr> : null}
+          <tr><td>Target quote from supplier ({pc.costPct - withDefaults(c.standard).quote_gap_pct}% of price)</td><td style={{ textAlign: 'right' }}>{tk(pc.targetQuote)}</td></tr>
+          <tr><td>Highest supplier price we can accept ({pc.costPct}% of price)</td><td style={{ textAlign: 'right', color: 'var(--cut)' }}><b>{tk(pc.maxFactory)}</b></td></tr>
           <tr><td><b>Selling price</b></td><td style={{ textAlign: 'right' }}><b>{tk(c.selling_price)}</b></td></tr>
-          <tr><td>Launch offer price</td><td style={{ textAlign: 'right' }}>{tk(c.launch_price)}</td></tr>
-          <tr><td>Profit per pair (after Tk {c.overhead} overhead)</td><td style={{ textAlign: 'right' }}>{tk(c.profit_per_pair)} ({c.margin_pct}%)</td></tr>
+          {c.launch_price ? <tr><td>Launch offer price</td><td style={{ textAlign: 'right' }}>{tk(c.launch_price)}</td></tr> : null}
         </tbody>
       </table>
-      {c.note && <div className="small muted" style={{ marginTop: 6 }}>{c.note}</div>}
+      <div className="small" style={{ fontWeight: 700, margin: '12px 0 4px' }}>Where the selling price goes</div>
+      <table className="table small" style={{ margin: 0 }}>
+        <tbody>
+          <tr><td>Factory price (at most)</td><td style={{ textAlign: 'right' }}>{pc.costPct}%</td><td style={{ textAlign: 'right', width: 90 }}>{tk(pc.maxFactory)}</td></tr>
+          {pc.lines.map(([l, pct, v]) => <tr key={l}><td>{l}</td><td style={{ textAlign: 'right' }}>{pct}%</td><td style={{ textAlign: 'right' }}>{tk(v)}</td></tr>)}
+          {pc.net !== null && <tr><td><b>Net profit at the estimated factory cost</b></td><td /><td style={{ textAlign: 'right', color: pc.netPct >= withDefaults(c.standard).profit_pct ? 'var(--ok)' : 'var(--cut)' }}><b>{tk(pc.net)} ({pc.netPct}%)</b></td></tr>}
+        </tbody>
+      </table>
+      <div className="small" style={{ marginTop: 6, color: over ? 'var(--cut)' : 'var(--graphite-3)' }}>
+        {over
+          ? <>Estimated cost is {tk(c.estimated_cost - pc.maxFactory)} above the {pc.costPct}% limit. Get the supplier down to {tk(pc.maxFactory)} or less, or the selling price must be at least {tk(pc.minPrice)}.</>
+          : <>Settle at or below the target quote. Above {tk(pc.maxFactory)} the {withDefaults(c.standard).profit_pct}% net profit target breaks.</>}
+      </div>
+      {c.price_basis && <div className="small muted" style={{ marginTop: 4 }}>Price basis: {c.price_basis}</div>}
     </div>
   )
 }
 
 export function MarketFit({ fit, cost, price }) {
   if (!fit) return null
-  const profit = price && cost ? Number(price) - Number(cost) - 150 : null
+  const pc = price && cost ? priceCheck(price, cost) : null
   return (
     <dl className="kv small" style={{ margin: '0 0 12px', padding: '10px 12px', background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 4 }}>
       {fit.age_range && <><dt>Age</dt><dd>{fit.age_range}</dd></>}
@@ -85,7 +100,7 @@ export function MarketFit({ fit, cost, price }) {
       {fit.occasions?.length > 0 && <><dt>Wear it to</dt><dd>{fit.occasions.join(', ')}</dd></>}
       {fit.styling && <><dt>Wear it with</dt><dd>{fit.styling}</dd></>}
       {fit.why_people_love_it && <><dt>Why people will love it</dt><dd>{fit.why_people_love_it}</dd></>}
-      {profit != null && <><dt>Profit per pair</dt><dd>Tk {profit.toLocaleString('en-IN')} ({Math.round((profit / Number(price)) * 100)}% after Tk 150 overhead)</dd></>}
+      {pc && <><dt>Net profit per pair</dt><dd>Tk {pc.net.toLocaleString('en-IN')} ({pc.netPct}% after factory price, marketing and all running costs)</dd></>}
     </dl>
   )
 }

@@ -7,6 +7,7 @@ import { supabase, callAI, logActivity, uploadImage } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { CATEGORIES, GENDERS, SEASONS, CLASSIFICATIONS, STATUSES, statusLabel, taka, timeAgo } from '../lib/constants'
 import { rankSuppliers, marginFor } from '../lib/match'
+import { priceCheck } from '../lib/pricing'
 import { Page, Field, ChipSelect, ListInput, useToast, Spinner, ScoreBadge, ClassTags, StatusTag, Svg, Modal } from '../components/ui'
 import { Scorecard } from './Studio'
 
@@ -336,7 +337,8 @@ export default function ModelDetail() {
                 {m.target_price && m.estimated_cost ? (() => {
                   const mg = marginFor(m.target_price, m.estimated_cost, pricing.overhead_per_pair)
                   const ok = mg >= pricing.target_margin_pct
-                  return <div className={`notice ${ok ? 'ok' : ''}`}>Estimated margin <b>{mg}%</b> after {taka(pricing.overhead_per_pair)} overhead. Target is {pricing.target_margin_pct}%.</div>
+                  const pc = priceCheck(m.target_price, m.estimated_cost, pricing)
+                  return <div className={`notice ${ok ? 'ok' : ''}`}>Factory cost is <b>{pc.actualCostPct}%</b> of the selling price (limit {pc.costPct}%, at most {taka(pc.maxFactory)}). Net profit after marketing and running costs: <b>{taka(pc.net)} ({pc.netPct}%)</b>.</div>
                 })() : <p className="small muted">Add price and cost to see the margin.</p>}
               </div>
               <div className="card card-pad">
@@ -443,7 +445,7 @@ export default function ModelDetail() {
             )}
             {quotes.filter((q) => q.status === 'quoted').length === 0 ? <div className="empty">No prices yet. Use "Mark as sent" when you forward this design, then "Enter quote" when a supplier replies.</div> : (
               <table className="table">
-                <thead><tr><th>Supplier</th><th>Price / pair</th><th>Margin</th><th>Sample</th><th>Notes</th><th>Date</th><th></th></tr></thead>
+                <thead><tr><th>Supplier</th><th>Price / pair</th><th>Gross margin</th><th>Sample</th><th>Notes</th><th>Date</th><th></th></tr></thead>
                 <tbody>
                   {quotes.filter((x) => x.status === 'quoted').sort((a, b) => a.price_per_pair - b.price_per_pair).map((q, i, arr) => {
                     const mg = marginFor(m.target_price, q.price_per_pair, pricing.overhead_per_pair)
@@ -489,7 +491,7 @@ export default function ModelDetail() {
             <Field label="Sample days"><input className="input" type="number" value={quoteForm.sample_days} onChange={(e) => setQuoteForm((q) => ({ ...q, sample_days: e.target.value }))} /></Field>
           </div>
           {m.target_price && quoteForm.price_per_pair && (
-            <div className="notice" style={{ marginBottom: 12 }}>Margin at {taka(m.target_price)}: <b>{marginFor(m.target_price, quoteForm.price_per_pair, pricing.overhead_per_pair)}%</b></div>
+            <div className="notice" style={{ marginBottom: 12 }}>At {taka(m.target_price)} this quote is <b>{priceCheck(m.target_price, quoteForm.price_per_pair, pricing).actualCostPct}%</b> of the selling price (limit {priceCheck(m.target_price, 0, pricing).costPct}%, at most {taka(priceCheck(m.target_price, 0, pricing).maxFactory)}). Net profit: <b>{priceCheck(m.target_price, quoteForm.price_per_pair, pricing).netPct}%</b></div>
           )}
           <Field label="Notes"><textarea className="input" value={quoteForm.notes} onChange={(e) => setQuoteForm((q) => ({ ...q, notes: e.target.value }))} /></Field>
         </>}

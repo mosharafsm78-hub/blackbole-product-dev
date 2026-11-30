@@ -33,7 +33,7 @@ export default function Quotes() {
   }, [quotes])
 
   return (
-    <Page title="Quotes & Margins" sub={`Every supplier price, checked against the ${pricing.target_margin_pct}% margin target after ${taka(pricing.overhead_per_pair)} overhead per pair.`}>
+    <Page title="Quotes & Margins" sub={`Every supplier price, checked against the pricing standard: the factory price can be at most ${100 - pricing.target_margin_pct}% of the selling price.`}>
       {loading ? <div className="empty"><Spinner /></div> : <>
         <div className="grid g4" style={{ marginBottom: 16 }}>
           {bySupplier.slice(0, 4).map(([name, v]) => (
@@ -69,7 +69,7 @@ export default function Quotes() {
           </div>
           {rows.length === 0 ? <div className="empty">No quotes yet. Add them from a model's Quotes tab when suppliers reply.</div> : (
             <table className="table">
-              <thead><tr><th>Model</th><th>Supplier</th><th>Price / pair</th><th>Target price</th><th>Margin</th><th>Sample</th><th>Date</th></tr></thead>
+              <thead><tr><th>Model</th><th>Supplier</th><th>Price / pair</th><th>Target price</th><th>Gross margin</th><th>Sample</th><th>Date</th></tr></thead>
               <tbody>
                 {rows.map((q) => (
                   <tr key={q.id}>
