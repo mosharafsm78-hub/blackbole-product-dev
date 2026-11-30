@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
-import { Sparkles, Search, LayoutGrid, List } from 'lucide-react'
+import { Sparkles, Search, LayoutGrid, List, Images } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { STATUSES, CLASSIFICATIONS, CATEGORIES, statusLabel, taka, timeAgo } from '../lib/constants'
 import { Page, ClassTags, ScoreBadge, StatusTag, Spinner, Svg } from '../components/ui'
@@ -10,14 +10,15 @@ export default function Pipeline() {
   const nav = useNavigate()
   const [models, setModels] = useState([])
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState('board')
+  const [view, setView] = useState(() => { try { return localStorage.getItem('bb-pipeline-view') || 'gallery' } catch { return 'gallery' } })
+  const pickView = (v) => { setView(v); try { localStorage.setItem('bb-pipeline-view', v) } catch {} }
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [showDropped, setShowDropped] = useState(false)
   const cls = params.get('class') || ''
 
   useEffect(() => {
-    supabase.from('models').select('id,code,name,category,gender,season,status,classifications,uniqueness_score,hero_score,target_price,estimated_cost,images,sketch_svg,updated_at,suppliers(name)')
+    supabase.from('models').select('id,code,name,category,gender,season,status,classifications,uniqueness_score,hero_score,target_price,estimated_cost,images,sketch_svg,updated_at,market_fit,suppliers(name)')
       .order('updated_at', { ascending: false }).then(({ data }) => { setModels(data || []); setLoading(false) })
   }, [])
 
@@ -45,13 +46,16 @@ export default function Pipeline() {
           </select>
           <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={showDropped} onChange={(e) => setShowDropped(e.target.checked)} /> Show dropped</label>
           <div className="row" style={{ gap: 4, marginLeft: 'auto' }}>
-            <button className={`icon-btn ${view === 'board' ? 'on' : ''}`} style={view === 'board' ? { background: 'var(--paper-2)', color: 'var(--ink)' } : {}} onClick={() => setView('board')}><LayoutGrid size={17} /></button>
-            <button className="icon-btn" style={view === 'list' ? { background: 'var(--paper-2)', color: 'var(--ink)' } : {}} onClick={() => setView('list')}><List size={17} /></button>
+            {[['gallery', Images, 'Gallery'], ['board', LayoutGrid, 'Stage board'], ['list', List, 'List']].map(([k, I, t]) => (
+              <button key={k} title={t} className="icon-btn" style={view === k ? { background: 'var(--paper-2)', color: 'var(--ink)' } : {}} onClick={() => pickView(k)}><I size={17} /></button>
+            ))}
           </div>
         </div>
       </div>
 
-      {loading ? <div className="empty"><Spinner /></div> : view === 'board' ? (
+      {loading ? <div className="empty"><Spinner /></div> : view === 'gallery' ? (
+        <Gallery models={shown.filter((m) => showDropped || m.status !== 'dropped')} />
+      ) : view === 'board' ? (
         <div className="board">
           {cols.map((s) => {
             const list = shown.filter((m) => m.status === s.key)
@@ -97,5 +101,65 @@ export default function Pipeline() {
         </div>
       )}
     </Page>
+  )
+}
+
+// Campaigns in launch order, so the gallery reads like the year's plan.
+const CAMPAIGNS = [
+  ['winter', 'Winter', 'Launching December', (c) => /^winter/.test(c)],
+  ['wedding', 'Wedding season', 'December to January', (c) => /wedding/.test(c)],
+  ['extreme', 'Extreme winter', 'Launching January', (c) => /extreme/.test(c)],
+  ['office', 'New year office', 'Launching January', (c) => /new year/.test(c)],
+  ['eid', 'Eid ul-Fitr', 'Launching at the start of Ramadan (February)', (c) => /eid/.test(c)],
+  ['boishakh', 'Pohela Boishakh', 'Launching late March', (c) => /boishakh/.test(c)],
+  ['summer', 'Summer', 'Launching April', (c) => /summer/.test(c)],
+  ['monsoon', 'Monsoon', 'Launching late May', (c) => /monsoon/.test(c)],
+]
+const campaignOf = (m) => {
+  const c = (m.market_fit?.campaign || '').toLowerCase()
+  return CAMPAIGNS.find((k) => k[3](c)) || ['other', 'No campaign yet', 'Set a campaign on the model', () => true]
+}
+
+function Gallery({ models }) {
+  if (!models.length) return <div className="card"><div className="empty">No models match.</div></div>
+  const groups = [...CAMPAIGNS, ['other', 'No campaign yet', 'Set a campaign on the model']]
+    .map(([key, label, when]) => ({ key, label, when, list: models.filter((m) => campaignOf(m)[0] === key) }))
+    .filter((g) => g.list.length)
+  return groups.map((g) => (
+    <section key={g.key} className="gal-group">
+      <div className="gal-head"><h2>{g.label}</h2><span>{g.when} · {g.list.length} model{g.list.length === 1 ? '' : 's'}</span></div>
+      <div className="gal-grid">{g.list.map((m) => <ShoeCard key={m.id} m={m} />)}</div>
+    </section>
+  ))
+}
+
+function ShoeCard({ m }) {
+  const imgs = m.images || []
+  const [i, setI] = useState(0)
+  const [active, setActive] = useState(false)
+  const edition = m.market_fit?.edition
+  return (
+    <Link to={`/models/${m.id}`} className="shoe" onMouseEnter={() => setActive(true)} onFocus={() => setActive(true)} onMouseLeave={() => setI(0)}>
+      <div className="shoe-photo">
+        {imgs[i] ? <img src={imgs[i]} alt={m.name} loading="lazy" decoding="async" /> : m.sketch_svg ? <Svg markup={m.sketch_svg} className="" /> : <span className="small muted">No pictures yet</span>}
+        {edition && <span className={`shoe-edition ${edition.toLowerCase()}`}>{edition === 'Test' ? 'Test run' : `${edition} edition`}</span>}
+        <span className="shoe-score"><ScoreBadge score={m.hero_score ?? m.uniqueness_score} /></span>
+      </div>
+      {imgs.length > 1 && (
+        <div className="shoe-thumbs" onClick={(e) => e.preventDefault()}>
+          {imgs.slice(0, 7).map((src, k) => (
+            <button key={k} type="button" className={k === i ? 'on' : ''} onMouseEnter={() => setI(k)} onClick={() => setI(k)} aria-label={`Picture ${k + 1}`}>
+              {active && <img src={src} alt="" decoding="async" />}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="shoe-body">
+        <div className="row between"><span className="code">{m.code}</span><span className="shoe-price">{taka(m.target_price)}</span></div>
+        <div className="shoe-name">{m.name}</div>
+        <div className="small muted">{[m.category, statusLabel(m.status), m.suppliers?.name].filter(Boolean).join(' · ')}</div>
+        {m.market_fit?.launch && <div className="small shoe-launch">{m.market_fit.launch}</div>}
+      </div>
+    </Link>
   )
 }
