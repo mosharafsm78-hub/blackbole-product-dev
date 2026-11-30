@@ -1,53 +1,102 @@
 import { Svg } from './ui'
 
 const PARTS = [['upper', 'Upper'], ['lining', 'Lining'], ['insole', 'Insole / footbed'], ['midsole', 'Midsole'], ['outsole', 'Outsole'], ['hardware', 'Hardware'], ['thread_and_trims', 'Thread & trims']]
+const VIEWS = ['Main view', 'Outer side', 'Inner side', 'Top view', 'Sole', 'Back view', 'Detail close-up']
+const isNone = (v) => !v || /^\s*(none|n\/a|-)\s*\.?\s*$/i.test(String(v))
 
+// Factory tech pack. Same layout on screen and in print; the repeating header and
+// footer come from a table thead/tfoot so they appear on every printed page.
 export default function TechSheet({ m }) {
   const mat = m.materials || {}
+  const imgs = m.images || []
+  const main = imgs[0]
+  const views = imgs.length === 7 ? imgs.slice(1) : imgs.slice(main ? 1 : 0)
+  const viewLabel = (i) => (imgs.length === 7 ? VIEWS[i + 1] : `View ${i + 2}`)
+  const hardware = (m.hardware || []).filter((h) => !isNone(h))
+  const details = m.details || []
+  const date = m.updated_at ? new Date(m.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+  const facts = [
+    ['Construction', m.construction_method],
+    ['Size range', m.size_range],
+    ['Colourways', m.colorways?.length ? m.colorways.join(', ') : null],
+    ['Season', m.season],
+  ].filter(([, v]) => v)
+
   return (
-    <div className="sheet">
-      <div className="row between" style={{ alignItems: 'flex-end', borderBottom: '2px solid var(--ink)', paddingBottom: 14 }}>
-        <div>
-          <div className="brand-sub">BlackBole tech pack</div>
-          <h1>{m.name}</h1>
-          <div className="muted">{[m.code, m.category, m.gender, m.season].filter(Boolean).join(', ')}</div>
-        </div>
-        <div className="small muted" style={{ textAlign: 'right' }}>Updated<br />{new Date(m.updated_at).toLocaleDateString('en-GB')}</div>
-      </div>
+    <div className="sheet tp">
+      <table className="tp-frame">
+        <thead><tr><td>
+          <div className="tp-run">
+            <span className="tp-brand">BLACKBOLE <em>Tech pack</em></span>
+            <span>{m.code}{date && <> · Updated {date}</>}</span>
+          </div>
+        </td></tr></thead>
+        <tfoot><tr><td>
+          <div className="tp-foot">Confidential BlackBole design. Not to be produced or shared for any other brand.</div>
+        </td></tr></tfoot>
+        <tbody><tr><td>
 
-      {m.sketch_svg && <div className="sec"><h4>Technical sketch</h4><Svg markup={m.sketch_svg} /></div>}
+          <header className="tp-head">
+            <div>
+              <div className="tp-code">{m.code}</div>
+              <h1>{m.name}</h1>
+              <div className="tp-meta">{[m.category, m.gender].filter(Boolean).join(' · ')}</div>
+            </div>
+          </header>
 
-      {m.concept && <div className="sec"><h4>Concept</h4><p style={{ lineHeight: 1.6, margin: 0 }}>{m.concept}</p></div>}
+          <section className="tp-hero">
+            {main && <figure className="tp-main"><img src={main} alt={`${m.name} main view`} decoding="async" /></figure>}
+            <div className="tp-facts">
+              {m.concept && <p className="tp-concept">{m.concept}</p>}
+              <dl>
+                {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </div>
+          </section>
 
-      <div className="sec">
-        <h4>Bill of materials</h4>
-        <table className="table">
-          <tbody>
-            {PARTS.filter(([k]) => mat[k]).map(([k, l]) => <tr key={k}><td style={{ width: 180, fontWeight: 800 }}>{l}</td><td>{mat[k]}</td></tr>)}
-            {m.construction_method && <tr><td style={{ fontWeight: 800 }}>Construction</td><td>{m.construction_method}</td></tr>}
-            {m.size_range && <tr><td style={{ fontWeight: 800 }}>Size range</td><td>{m.size_range}</td></tr>}
-            {m.colorways?.length > 0 && <tr><td style={{ fontWeight: 800 }}>Colourways</td><td>{m.colorways.join(', ')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+          <section className="tp-sec">
+            <h4>Bill of materials</h4>
+            <table className="tp-bom">
+              <tbody>
+                {PARTS.filter(([k]) => mat[k] && !isNone(mat[k])).map(([k, l]) => <tr key={k}><th>{l}</th><td>{mat[k]}</td></tr>)}
+              </tbody>
+            </table>
+          </section>
 
-      {m.upper_construction && <div className="sec"><h4>Upper construction</h4><p style={{ lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>{m.upper_construction}</p></div>}
+          {m.upper_construction && <section className="tp-sec"><h4>Upper construction</h4><p className="tp-text">{m.upper_construction}</p></section>}
 
-      {(m.details?.length > 0 || m.hardware?.length > 0) && (
-        <div className="sec grid g2">
-          {m.details?.length > 0 && <div><h4>Details</h4><ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>{m.details.map((d) => <li key={d}>{d}</li>)}</ul></div>}
-          {m.hardware?.length > 0 && <div><h4>Hardware</h4><ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>{m.hardware.map((d) => <li key={d}>{d}</li>)}</ul></div>}
-        </div>
-      )}
+          {(details.length > 0 || hardware.length > 0) && (
+            <section className={`tp-sec tp-cols${hardware.length ? '' : ' one'}`}>
+              {details.length > 0 && <div><h4>Design details</h4><ul>{details.map((d) => <li key={d}>{d}</li>)}</ul></div>}
+              {hardware.length > 0 && <div><h4>Hardware</h4><ul>{hardware.map((d) => <li key={d}>{d}</li>)}</ul></div>}
+            </section>
+          )}
 
-      {m.factory_notes && <div className="sec"><h4>Factory notes</h4><p style={{ lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>{m.factory_notes}</p></div>}
+          {m.factory_notes && (
+            <section className="tp-sec">
+              <h4>Factory notes</h4>
+              <div className="tp-notes">{m.factory_notes}</div>
+            </section>
+          )}
 
-      {m.images?.length > 0 && (
-        <div className="sec ref-sec"><h4>Reference photos</h4>
-          <div className="ref-photos">{m.images.map((u, i) => <figure key={u} className="ref-photo"><img src={u} alt={`Reference view ${i + 1}`} decoding="async" /></figure>)}</div>
-        </div>
-      )}
-      <p className="small muted" style={{ marginTop: 30, borderTop: '1px solid var(--rule)', paddingTop: 10 }}>Confidential BlackBole design. Not to be produced or shared for any other brand.</p>
+          {m.sketch_svg && <section className="tp-sec tp-keep"><h4>Technical sketch</h4><Svg markup={m.sketch_svg} /></section>}
+
+          {views.length > 0 && (
+            <section className="tp-sec tp-views">
+              <h4>Reference views</h4>
+              <div className="ref-photos">
+                {views.map((u, i) => (
+                  <figure key={u} className="ref-photo">
+                    <img src={u} alt={viewLabel(i)} decoding="async" />
+                    <figcaption>{viewLabel(i)}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          )}
+
+        </td></tr></tbody>
+      </table>
     </div>
   )
 }

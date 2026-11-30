@@ -274,15 +274,60 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .sheet .sec h4 { font-size: 14px; font-weight: 700; color: var(--graphite); margin: 0 0 8px; border-bottom: 2px solid var(--graphite); padding-bottom: 5px; }
 @media print { .noprint { display: none !important; } body { background: #fff; } .sheet { padding: 0; } }
 
-/* Reference photos: whole shoe always visible, never split across pages */
+/* ---------- Factory tech pack (screen + A4 print) ---------- */
+.tp { color: #1d2023; }
+.tp-frame { width: 100%; border-collapse: collapse; }
+.tp-frame > thead td, .tp-frame > tfoot td, .tp-frame > tbody > tr > td { padding: 0; }
+.tp-run { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--graphite-3); padding-bottom: 8px; border-bottom: 1px solid var(--rule); margin-bottom: 18px; letter-spacing: .02em; }
+.tp-brand { font-weight: 800; color: var(--graphite); letter-spacing: .14em; }
+.tp-brand em { font-style: normal; font-weight: 500; letter-spacing: 0; color: var(--graphite-3); margin-left: 6px; }
+.tp-foot { font-size: 10.5px; color: var(--graphite-3); border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 22px; }
+.tp-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
+.tp-code { font-size: 12px; font-weight: 700; color: var(--pencil); letter-spacing: .06em; }
+.tp-head h1 { font-size: 34px; line-height: 1.05; font-weight: 800; margin: 4px 0 6px; letter-spacing: -.8px; font-variation-settings: 'wdth' 120; }
+.tp-meta { font-size: 13px; color: var(--graphite-2); }
+.tp-hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: start; break-inside: avoid; page-break-inside: avoid; }
+.tp-main { margin: 0; aspect-ratio: 1 / 1; background: #f3eee5; border-radius: 6px; overflow: hidden; }
+.tp-main img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tp-concept { font-size: 14px; line-height: 1.6; margin: 0 0 14px; color: var(--graphite); }
+.tp-facts dl { margin: 0; border-top: 2px solid var(--graphite); }
+.tp-facts dl > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.tp-facts dt { font-weight: 700; color: var(--graphite-2); }
+.tp-facts dd { margin: 0; }
+.tp-sec { margin-top: 24px; }
+.tp-sec h4 { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--graphite); margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--graphite); break-after: avoid; page-break-after: avoid; }
+.tp-bom { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tp-bom th { width: 150px; text-align: left; font-weight: 700; color: var(--graphite-2); padding: 8px 12px 8px 0; vertical-align: top; }
+.tp-bom td { padding: 8px 0; line-height: 1.5; }
+.tp-bom tr { border-bottom: 1px solid var(--rule); break-inside: avoid; page-break-inside: avoid; }
+.tp-text { font-size: 13.5px; line-height: 1.65; margin: 0; white-space: pre-wrap; }
+.tp-cols { display: grid; grid-template-columns: 1.6fr 1fr; gap: 26px; }
+.tp-cols.one { grid-template-columns: 1fr; }
+.tp-cols ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.7; }
+.tp-notes { font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; background: #f6f3ec; border-left: 3px solid var(--manila-edge); padding: 12px 16px; border-radius: 0 4px 4px 0; }
+.tp-keep { break-inside: avoid; page-break-inside: avoid; }
+
+/* Reference views: whole shoe always visible, never split across pages */
 .ref-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.ref-photo { margin: 0; aspect-ratio: 1 / 1; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: #f4efe6; break-inside: avoid; page-break-inside: avoid; }
-.ref-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ref-photo { margin: 0; break-inside: avoid; page-break-inside: avoid; }
+.ref-photo img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: contain; background: #f3eee5; border-radius: 6px; }
+.ref-photo figcaption { font-size: 11.5px; font-weight: 600; color: var(--graphite-2); margin-top: 6px; text-align: center; }
+
 @media print {
-  .ref-sec h4 { break-after: avoid; page-break-after: avoid; }
-  .ref-photos { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .ref-photo { break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* margin 0 hides the browser's URL/date lines; the repeating thead/tfoot give every page its own top and bottom space */
+  @page { size: A4; margin: 0; }
+  html, body { background: #fff !important; }
+  .sheet.tp { max-width: none; padding: 0 14mm; min-height: 0; }
+  .tp-run { padding-top: 10mm; margin-bottom: 14px; }
+  .tp-foot { margin-top: 14px; padding-bottom: 9mm; }
+  .tp * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tp-head h1 { font-size: 28px; }
+  .tp-hero { grid-template-columns: 0.9fr 1fr; gap: 18px; }
+  .tp-sec { margin-top: 18px; }
+  .tp-views { break-before: page; page-break-before: always; margin-top: 0; }
+  .ref-photos { gap: 10px; }
 }
+
 
 .stat { padding: 16px 18px; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; }
 .stat-label { font-size: 13px; color: var(--graphite-3); font-weight: 600; }
