@@ -274,6 +274,16 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .sheet .sec h4 { font-size: 14px; font-weight: 700; color: var(--graphite); margin: 0 0 8px; border-bottom: 2px solid var(--graphite); padding-bottom: 5px; }
 @media print { .noprint { display: none !important; } body { background: #fff; } .sheet { padding: 0; } }
 
+/* Reference photos: whole shoe always visible, never split across pages */
+.ref-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.ref-photo { margin: 0; aspect-ratio: 1 / 1; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: #f4efe6; break-inside: avoid; page-break-inside: avoid; }
+.ref-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+@media print {
+  .ref-sec h4 { break-after: avoid; page-break-after: avoid; }
+  .ref-photos { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ref-photo { break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 .stat { padding: 16px 18px; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; }
 .stat-label { font-size: 13px; color: var(--graphite-3); font-weight: 600; }
 .stat-value { font-size: 28px; font-weight: 750; font-variation-settings: 'wdth' 120; margin-top: 4px; letter-spacing: -.6px; }

@@ -43,8 +43,8 @@ export default function TechSheet({ m }) {
       {m.factory_notes && <div className="sec"><h4>Factory notes</h4><p style={{ lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>{m.factory_notes}</p></div>}
 
       {m.images?.length > 0 && (
-        <div className="sec"><h4>Reference photos</h4>
-          <div className="grid g3">{m.images.map((u) => <img key={u} src={u} alt="" loading="lazy" decoding="async" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--rule)' }} />)}</div>
+        <div className="sec ref-sec"><h4>Reference photos</h4>
+          <div className="ref-photos">{m.images.map((u, i) => <figure key={u} className="ref-photo"><img src={u} alt={`Reference view ${i + 1}`} decoding="async" /></figure>)}</div>
         </div>
       )}
       <p className="small muted" style={{ marginTop: 30, borderTop: '1px solid var(--rule)', paddingTop: 10 }}>Confidential BlackBole design. Not to be produced or shared for any other brand.</p>
