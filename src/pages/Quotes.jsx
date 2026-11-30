@@ -6,14 +6,16 @@ import { marginFor } from '../lib/match'
 import { Page, Spinner } from '../components/ui'
 
 export default function Quotes() {
-  const [quotes, setQuotes] = useState([])
+  const [all, setAll] = useState([])
+  const quotes = useMemo(() => all.filter((q) => q.status === 'quoted' && q.price_per_pair != null), [all])
+  const waiting = useMemo(() => all.filter((q) => q.status === 'sent'), [all])
   const [pricing, setPricing] = useState({ target_margin_pct: 45, overhead_per_pair: 150 })
   const [loading, setLoading] = useState(true)
   const [onlyLow, setOnlyLow] = useState(false)
 
   useEffect(() => {
     supabase.from('quotes').select('*, suppliers(id,name), models(id,name,code,target_price,category)').order('created_at', { ascending: false })
-      .then(({ data }) => { setQuotes(data || []); setLoading(false) })
+      .then(({ data }) => { setAll(data || []); setLoading(false) })
     supabase.from('settings').select('value').eq('key', 'pricing').maybeSingle().then(({ data }) => data && setPricing(data.value))
   }, [])
 
@@ -42,6 +44,24 @@ export default function Quotes() {
             </div>
           ))}
         </div>
+        {waiting.length > 0 && (
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div className="card-pad" style={{ paddingBottom: 0 }}><h3 style={{ margin: 0 }}>Waiting for a quote ({waiting.length})</h3></div>
+            <table className="table">
+              <thead><tr><th>Model</th><th>Sent to</th><th>Sent</th><th>Note</th></tr></thead>
+              <tbody>
+                {waiting.map((q) => (
+                  <tr key={q.id}>
+                    <td><Link to={`/models/${q.models?.id}`} style={{ fontWeight: 800 }}>{q.models?.name}</Link> <span className="mono muted">{q.models?.code}</span></td>
+                    <td><Link to={`/suppliers/${q.suppliers?.id}`}>{q.suppliers?.name}</Link></td>
+                    <td className="small muted">{timeAgo(q.sent_at || q.created_at)}</td>
+                    <td className="small muted">{q.notes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="card">
           <div className="row between card-pad" style={{ paddingBottom: 0 }}>
             <h3 style={{ margin: 0 }}>All quotes</h3>

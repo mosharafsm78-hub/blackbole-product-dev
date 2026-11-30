@@ -59,6 +59,7 @@ export default function ModelDetail() {
   const [pricing, setPricing] = useState({ target_margin_pct: 45, overhead_per_pair: 150 })
   const [busy, setBusy] = useState('')
   const [quoteForm, setQuoteForm] = useState(null)
+  const [sendForm, setSendForm] = useState(null)
 
   const loadModel = () => supabase.from('models').select('*').eq('id', id).single().then(({ data }) => { setM(data); setDirty(false) })
   const loadQuotes = () => supabase.from('quotes').select('*, suppliers(name)').eq('model_id', id).order('created_at', { ascending: false }).then(({ data }) => setQuotes(data || []))
@@ -170,6 +171,29 @@ export default function ModelDetail() {
     if (['idea', 'approved'].includes(m.status)) patch.status = 'sent_to_supplier'
     await save(patch, `Opened WhatsApp for ${s.name}`)
     logActivity('sent the tech pack on WhatsApp', { model_id: id, supplier_id: s.id }); loadActivity()
+    if (!quotes.some((q) => q.supplier_id === s.id)) await markSent([s.id], 'Sent on WhatsApp from the app')
+  }
+
+  // Track which suppliers the design went to, before they reply with a price
+  const markSent = async (ids, note = null, when = null) => {
+    const fresh = ids.filter((sid) => !quotes.some((q) => q.supplier_id === sid && q.status === 'sent'))
+    if (!fresh.length) return
+    const { error } = await supabase.from('quotes').insert(fresh.map((sid) => ({
+      model_id: id, supplier_id: sid, status: 'sent', sent_at: when || new Date().toISOString(), notes: note, created_by: profile.id,
+    })))
+    if (error) return toast(error.message, 'error')
+    fresh.forEach((sid) => logActivity('sent the design for a quote', { model_id: id, supplier_id: sid }))
+    if (['idea', 'approved'].includes(m.status)) await save({ status: 'sent_to_supplier' }, null)
+    loadQuotes(); loadActivity(); toast(`Marked as sent to ${fresh.length} supplier${fresh.length > 1 ? 's' : ''}`)
+  }
+  const saveSent = async () => {
+    if (!sendForm.ids.length) return toast('Tick at least one supplier', 'error')
+    await markSent(sendForm.ids, sendForm.note || null, sendForm.date ? new Date(sendForm.date).toISOString() : null)
+    setSendForm(null)
+  }
+  const declineQuote = async (q) => {
+    await supabase.from('quotes').update({ status: 'declined' }).eq('id', q.id)
+    logActivity('marked as declined', { model_id: id, supplier_id: q.supplier_id }); loadQuotes(); loadActivity()
   }
 
   const assign = async (s) => {
@@ -180,11 +204,15 @@ export default function ModelDetail() {
   const saveQuote = async () => {
     const q = quoteForm
     if (!q.supplier_id || !q.price_per_pair) return toast('Pick a supplier and enter the price', 'error')
-    const { error } = await supabase.from('quotes').insert({
-      model_id: id, supplier_id: q.supplier_id, price_per_pair: Number(q.price_per_pair),
+    const row = {
+      price_per_pair: Number(q.price_per_pair), status: 'quoted', quoted_at: new Date().toISOString(),
       sample_charge: q.sample_charge ? Number(q.sample_charge) : null, sample_days: q.sample_days ? Number(q.sample_days) : null,
-      notes: q.notes || null, created_by: profile.id,
-    })
+      notes: q.notes || null,
+    }
+    const waiting = q.id || quotes.find((x) => x.supplier_id === q.supplier_id && x.status === 'sent')?.id
+    const { error } = waiting
+      ? await supabase.from('quotes').update(row).eq('id', waiting)
+      : await supabase.from('quotes').insert({ ...row, model_id: id, supplier_id: q.supplier_id, created_by: profile.id })
     if (error) return toast(error.message, 'error')
     logActivity(`logged a quote of ${taka(q.price_per_pair)}`, { model_id: id, supplier_id: q.supplier_id })
     setQuoteForm(null); loadQuotes(); loadActivity(); toast('Quote saved')
@@ -239,7 +267,7 @@ export default function ModelDetail() {
       <div className="tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t} className={`tab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
-            {t}{t === 'Quotes' && quotes.length ? ` (${quotes.length})` : ''}
+            {t}{t === 'Quotes' && quotes.length ? ` (${quotes.filter((q) => q.status === 'quoted').length}/${quotes.length})` : ''}
             {tab === t && <motion.span layoutId="tabul" className="ul" />}
           </button>
         ))}
@@ -386,23 +414,47 @@ export default function ModelDetail() {
           <div className="card card-pad">
             <div className="row between" style={{ marginBottom: 12 }}>
               <h3 style={{ margin: 0 }}>Supplier quotes</h3>
-              <button className="btn sm" onClick={() => setQuoteForm({ supplier_id: m.assigned_supplier_id || '', price_per_pair: '', sample_charge: '', sample_days: '', notes: '' })}><Plus size={14} /> Add quote</button>
+              <div className="row" style={{ gap: 8 }}>
+                <button className="btn ghost sm" onClick={() => setSendForm({ ids: [], date: '', note: '' })}><Send size={14} /> Mark as sent</button>
+                <button className="btn sm" onClick={() => setQuoteForm({ supplier_id: m.assigned_supplier_id || '', price_per_pair: '', sample_charge: '', sample_days: '', notes: '' })}><Plus size={14} /> Add quote</button>
+              </div>
             </div>
             {!m.target_price && <div className="notice" style={{ marginBottom: 12 }}>Set a target selling price on the Tech Pack tab to see margins.</div>}
-            {quotes.length === 0 ? <div className="empty">No quotes yet. When a supplier replies on WhatsApp, enter their price here.</div> : (
+            {quotes.some((q) => q.status !== 'quoted') && (
+              <div style={{ marginBottom: 16 }}>
+                <div className="small" style={{ fontWeight: 700, marginBottom: 6 }}>Sent to suppliers ({quotes.filter((q) => q.status !== 'quoted').length})</div>
+                <table className="table">
+                  <tbody>
+                    {quotes.filter((q) => q.status !== 'quoted').map((q) => (
+                      <tr key={q.id}>
+                        <td><b>{q.suppliers?.name}</b></td>
+                        <td>{q.status === 'sent' ? <span className="tag warn">Waiting for quote</span> : <span className="tag">Declined</span>}</td>
+                        <td className="small muted">Sent {timeAgo(q.sent_at || q.created_at)}</td>
+                        <td className="small muted">{q.notes}</td>
+                        <td style={{ textAlign: 'right' }}>{q.status === 'sent' && <>
+                          <button className="btn sm" onClick={() => setQuoteForm({ id: q.id, supplier_id: q.supplier_id, price_per_pair: '', sample_charge: '', sample_days: '', notes: q.notes || '' })}>Enter quote</button>{' '}
+                          <button className="btn ghost sm" onClick={() => declineQuote(q)}>Declined</button>
+                        </>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {quotes.filter((q) => q.status === 'quoted').length === 0 ? <div className="empty">No prices yet. Use "Mark as sent" when you forward this design, then "Enter quote" when a supplier replies.</div> : (
               <table className="table">
                 <thead><tr><th>Supplier</th><th>Price / pair</th><th>Margin</th><th>Sample</th><th>Notes</th><th>Date</th><th></th></tr></thead>
                 <tbody>
-                  {[...quotes].sort((a, b) => a.price_per_pair - b.price_per_pair).map((q, i) => {
+                  {quotes.filter((x) => x.status === 'quoted').sort((a, b) => a.price_per_pair - b.price_per_pair).map((q, i, arr) => {
                     const mg = marginFor(m.target_price, q.price_per_pair, pricing.overhead_per_pair)
                     return (
                       <tr key={q.id}>
-                        <td><b>{q.suppliers?.name}</b> {i === 0 && quotes.length > 1 && <span className="tag olive">Lowest</span>} {q.chosen && <span className="tag leather">Chosen</span>}</td>
+                        <td><b>{q.suppliers?.name}</b> {i === 0 && arr.length > 1 && <span className="tag olive">Lowest</span>} {q.chosen && <span className="tag leather">Chosen</span>}</td>
                         <td><b>{taka(q.price_per_pair)}</b></td>
                         <td>{mg === null ? '—' : <span className={`tag ${mg >= pricing.target_margin_pct ? 'olive' : 'red'}`}>{mg}%</span>}</td>
                         <td className="small">{q.sample_charge ? taka(q.sample_charge) : '—'}{q.sample_days ? `, ${q.sample_days} days` : ''}</td>
                         <td className="small muted">{q.notes}</td>
-                        <td className="small muted">{timeAgo(q.created_at)}</td>
+                        <td className="small muted">{timeAgo(q.quoted_at || q.created_at)}</td>
                         <td>{!q.chosen && <button className="btn ghost sm" onClick={() => chooseQuote(q)}>Choose</button>}</td>
                       </tr>
                     )
@@ -430,7 +482,7 @@ export default function ModelDetail() {
       <Modal open={!!quoteForm} onClose={() => setQuoteForm(null)} title="Add supplier quote"
         footer={<><button className="btn ghost" onClick={() => setQuoteForm(null)}>Cancel</button><button className="btn leather" onClick={saveQuote}>Save quote</button></>}>
         {quoteForm && <>
-          <Field label="Supplier"><select className="input" value={quoteForm.supplier_id} onChange={(e) => setQuoteForm((q) => ({ ...q, supplier_id: e.target.value }))}><option value="">Select…</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <Field label="Supplier"><select className="input" disabled={!!quoteForm.id} value={quoteForm.supplier_id} onChange={(e) => setQuoteForm((q) => ({ ...q, supplier_id: e.target.value }))}><option value="">Select…</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
           <div className="grid g3">
             <Field label="Price per pair (Tk)"><input className="input" type="number" value={quoteForm.price_per_pair} onChange={(e) => setQuoteForm((q) => ({ ...q, price_per_pair: e.target.value }))} /></Field>
             <Field label="Sample charge (Tk)"><input className="input" type="number" value={quoteForm.sample_charge} onChange={(e) => setQuoteForm((q) => ({ ...q, sample_charge: e.target.value }))} /></Field>
@@ -440,6 +492,28 @@ export default function ModelDetail() {
             <div className="notice" style={{ marginBottom: 12 }}>Margin at {taka(m.target_price)}: <b>{marginFor(m.target_price, quoteForm.price_per_pair, pricing.overhead_per_pair)}%</b></div>
           )}
           <Field label="Notes"><textarea className="input" value={quoteForm.notes} onChange={(e) => setQuoteForm((q) => ({ ...q, notes: e.target.value }))} /></Field>
+        </>}
+      </Modal>
+      <Modal open={!!sendForm} onClose={() => setSendForm(null)} title="Mark design as sent"
+        footer={<><button className="btn ghost" onClick={() => setSendForm(null)}>Cancel</button><button className="btn leather" onClick={saveSent}>Save</button></>}>
+        {sendForm && <>
+          <Field label="Which suppliers did you send it to?">
+            <div style={{ display: 'grid', gap: 6 }}>
+              {suppliers.map((s) => {
+                const already = quotes.some((q) => q.supplier_id === s.id)
+                return (
+                  <label key={s.id} className="row small" style={{ gap: 8, opacity: already ? 0.5 : 1 }}>
+                    <input type="checkbox" disabled={already} checked={sendForm.ids.includes(s.id)} onChange={(e) => setSendForm((f) => ({ ...f, ids: e.target.checked ? [...f.ids, s.id] : f.ids.filter((x) => x !== s.id) }))} />
+                    {s.name}{already && ' (already in the list)'}
+                  </label>
+                )
+              })}
+            </div>
+          </Field>
+          <div className="grid g2">
+            <Field label="Sent on (leave empty for today)"><input className="input" type="date" value={sendForm.date} onChange={(e) => setSendForm((f) => ({ ...f, date: e.target.value }))} /></Field>
+            <Field label="Note (optional)"><input className="input" value={sendForm.note} placeholder="e.g. sent PDF on WhatsApp" onChange={(e) => setSendForm((f) => ({ ...f, note: e.target.value }))} /></Field>
+          </div>
         </>}
       </Modal>
     </Page>

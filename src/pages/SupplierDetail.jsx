@@ -45,7 +45,8 @@ export default function SupplierDetail() {
     nav('/suppliers')
   }
 
-  const avg = quotes.length ? quotes.reduce((a, q) => a + Number(q.price_per_pair), 0) / quotes.length : null
+  const priced = quotes.filter((q) => q.status === 'quoted' && q.price_per_pair != null)
+  const avg = priced.length ? priced.reduce((a, q) => a + Number(q.price_per_pair), 0) / priced.length : null
 
   return (
     <Page title={s.name} sub="Capabilities used for matching new models."
@@ -101,12 +102,12 @@ export default function SupplierDetail() {
           </div>
           <div className="card card-pad">
             <h3>Quote history</h3>
-            {avg && <p className="small">Average quote: <b>{taka(avg)}</b> across {quotes.length}</p>}
+            {avg && <p className="small">Average quote: <b>{taka(avg)}</b> across {priced.length}</p>}
             {quotes.length === 0 && <p className="small muted">No quotes yet.</p>}
             {quotes.slice(0, 10).map((q) => (
               <div key={q.id} className="row between small" style={{ padding: '7px 0', borderBottom: '1px solid var(--rule)' }}>
                 <Link to={`/models/${q.models?.id}`} style={{ fontWeight: 700 }}>{q.models?.name}</Link>
-                <span><b>{taka(q.price_per_pair)}</b> <span className="muted">{timeAgo(q.created_at)}</span></span>
+                <span>{q.status === 'quoted' ? <b>{taka(q.price_per_pair)}</b> : <span className={`tag ${q.status === 'sent' ? 'warn' : ''}`}>{q.status === 'sent' ? 'Waiting for quote' : 'Declined'}</span>} <span className="muted">{timeAgo(q.quoted_at || q.sent_at || q.created_at)}</span></span>
               </div>
             ))}
           </div>

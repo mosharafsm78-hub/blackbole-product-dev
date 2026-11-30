@@ -128,6 +128,7 @@ button { font-family: inherit; }
 .tag.leather, .tag.pencil { background: var(--pencil-soft); color: var(--pencil); border-color: #c5cff4; }
 .tag.olive { background: var(--ok-soft); color: var(--ok); border-color: #c4d8c6; }
 .tag.blue { background: #fff; color: var(--pencil); border-color: var(--pencil); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); border-color: #e6d29c; }
 .tag.red { background: var(--cut-soft); color: var(--cut); border-color: #ecc3bf; }
 .tag.amber { background: var(--warn-soft); color: var(--warn); border-color: #e4d39f; }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; }
