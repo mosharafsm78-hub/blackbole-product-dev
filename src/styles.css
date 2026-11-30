@@ -273,6 +273,17 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .sheet .sec { margin-top: 24px; }
 .sheet .sec h4 { font-size: 14px; font-weight: 700; color: var(--graphite); margin: 0 0 8px; border-bottom: 2px solid var(--graphite); padding-bottom: 5px; }
 @media print { .noprint { display: none !important; } body { background: #fff; } .sheet { padding: 0; } }
+/* Print page layout only: same design, clean A4 pages */
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  .sheet { max-width: none; min-height: 0; }
+  .sheet .sec h4 { break-after: avoid; page-break-after: avoid; }
+  .sheet .sec { break-inside: avoid; page-break-inside: avoid; }
+  .sheet .sec.ref-sec { break-inside: auto; page-break-inside: auto; }
+  .sheet .table tr, .sheet li { break-inside: avoid; page-break-inside: avoid; }
+  .sheet p { orphans: 3; widows: 3; }
+  .sheet .ref-photos { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+}
 
 /* Reference photos: whole shoe always visible, never split across pages */
 .ref-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
