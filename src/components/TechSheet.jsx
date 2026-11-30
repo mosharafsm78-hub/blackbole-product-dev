@@ -95,13 +95,6 @@ export default function TechSheet({ m }) {
             </section>
           )}
 
-          <section className="tp-sec tp-keep">
-            <h4>Factory quote (to be filled by the factory)</h4>
-            <div className="tp-quote">
-              {['Factory name', 'Contact person and phone', 'Price per pair (Tk)', 'Minimum order (pairs)', 'Sample ready in (days)', 'Bulk delivery in (days)', 'One-time costs (dies, moulds, plates)', 'Signature and date'].map((l) => <div key={l}><span>{l}</span></div>)}
-            </div>
-          </section>
-
         </td></tr></tbody>
       </table>
     </div>
