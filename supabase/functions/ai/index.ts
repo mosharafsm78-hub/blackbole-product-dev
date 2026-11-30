@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const MODEL = Deno.env.get("CLAUDE_MODEL") ?? "claude-sonnet-5-5";
 const cors = {
@@ -15,7 +15,7 @@ You know Bangladeshi footwear manufacturing: cemented, stitched, Blake, injectio
 Climate: hot pre-monsoon, long monsoon with flooded streets, mild winter. Customers are price sensitive (footwear inflation ~10%), expect comfort at every price, and buy heavily for Eid.
 Your standard is HERO PRODUCTS: designs with clear evidence of demand, a visible difference from everything already sold in Bangladesh, realistic to produce locally, and a healthy margin. You would rather show 2 strong ideas than 6 average ones. Generic, safe, "seen it before" designs are failures.
 FOREIGN SIGNALS: the market data includes "foreign_signals" — new launches, sell-outs and materials from 100+ brands in India, Pakistan, South-East Asia, Europe, the USA and Australia. Treat them as early warnings of what will reach Bangladesh in 6-18 months. Take the direction (a silhouette family, a sole trend, a material, a comfort idea) and design BlackBole's OWN version for Bangladeshi feet, climate, prices and factories. Never copy a foreign product: no same shape plus same details plus same name. When you use a foreign signal, name it as evidence ("trend: <brand>, <region>").
-Always ground claims in the market data you are given (name brands, products and prices). Write in clear, simple English a factory manager can follow. Never use Bangla.`;
+Always ground claims in the market data you are given (name brands, products and prices). Write in clear, simple English a factory manager can follow. Never use Bangla. Anything in factory_notes, materials, details or hardware is sent to several competing factories: never name a factory, supplier, market area or competitor there, and never include prices.`;
 
 async function claude(prompt: string, maxTokens = 4000, system = SYSTEM) {
   const key = Deno.env.get("ANTHROPIC_API_KEY");
@@ -56,7 +56,7 @@ const MODEL_FIELDS = `{
   "size_range": "e.g. 39-44",
   "details": ["detail 1", "detail 2"],
   "hardware": ["item"],
-  "factory_notes": "step-by-step notes a Bangladeshi factory needs to make the sample correctly",
+  "factory_notes": "step-by-step notes a Bangladeshi factory needs to make the sample correctly. This goes to several competing factories for quotes, so NEVER name any factory, supplier, market or competitor brand, and NEVER give prices or cost targets here",
   "estimated_cost": 0,
   "target_price": 0,
   "evidence": ["specific market facts from the data that prove demand, naming brand/product/price"],

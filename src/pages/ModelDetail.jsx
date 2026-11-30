@@ -84,7 +84,7 @@ export default function ModelDetail() {
       status: m.status, classifications: m.classifications, concept: m.concept, design_story: m.design_story,
       upper_construction: m.upper_construction, materials: m.materials, construction_method: m.construction_method,
       colorways: (m.colorways || []).filter(Boolean), size_range: m.size_range, details: (m.details || []).filter(Boolean), hardware: (m.hardware || []).filter(Boolean),
-      factory_notes: m.factory_notes, estimated_cost: m.estimated_cost === '' ? null : m.estimated_cost,
+      factory_notes: m.factory_notes, sourcing_notes: m.sourcing_notes, estimated_cost: m.estimated_cost === '' ? null : m.estimated_cost,
       uniqueness_score: m.uniqueness_score, uniqueness_notes: m.uniqueness_notes,
     }
     const { data, error } = await supabase.from('models').update(row).eq('id', id).select().single()
@@ -274,7 +274,8 @@ export default function ModelDetail() {
                 <Field label="Details" hint="One per line"><ListInput value={m.details || []} onChange={(v) => set('details', v)} /></Field>
                 <Field label="Hardware" hint="One per line"><ListInput value={m.hardware || []} onChange={(v) => set('hardware', v)} /></Field>
               </div>
-              <Field label="Factory notes"><textarea className="input" style={{ minHeight: 140 }} value={m.factory_notes || ''} onChange={(e) => set('factory_notes', e.target.value)} /></Field>
+              <Field label="Factory notes (goes to every factory: no factory names or prices)"><textarea className="input" style={{ minHeight: 140 }} value={m.factory_notes || ''} onChange={(e) => set('factory_notes', e.target.value)} /></Field>
+              <Field label="Internal sourcing notes (never shown to factories)"><textarea className="input" style={{ minHeight: 90 }} value={m.sourcing_notes || ''} onChange={(e) => set('sourcing_notes', e.target.value)} placeholder="Which factories to ask, quotes heard, prices" /></Field>
               <Field label="Uniqueness notes"><textarea className="input" value={m.uniqueness_notes || ''} onChange={(e) => set('uniqueness_notes', e.target.value)} /></Field>
             </div>
 
