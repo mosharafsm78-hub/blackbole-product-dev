@@ -307,6 +307,10 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .tp-notes { font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; background: #f6f3ec; border-left: 3px solid var(--manila-edge); padding: 12px 16px; border-radius: 0 4px 4px 0; }
 .tp-keep { break-inside: avoid; page-break-inside: avoid; }
 
+.tp-quote { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.tp-quote > div { border-bottom: 1px solid var(--rule-strong); height: 40px; display: flex; align-items: flex-start; }
+.tp-quote span { font-size: 11px; font-weight: 700; color: var(--graphite-3); padding-top: 5px; }
+
 /* Reference views: whole shoe always visible, never split across pages */
 .ref-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .ref-photo { margin: 0; break-inside: avoid; page-break-inside: avoid; }
@@ -321,10 +325,14 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
   .tp-run { padding-top: 10mm; margin-bottom: 14px; }
   .tp-foot { margin-top: 14px; padding-bottom: 9mm; }
   .tp * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .tp-head h1 { font-size: 28px; }
-  .tp-hero { grid-template-columns: 0.9fr 1fr; gap: 18px; }
-  .tp-sec { margin-top: 18px; }
-  .tp-views { break-before: page; page-break-before: always; margin-top: 0; }
+  .tp-head { margin-bottom: 12px; }
+  .tp-head h1 { font-size: 26px; }
+  .tp-hero { grid-template-columns: 0.78fr 1fr; gap: 18px; }
+  .tp-concept { font-size: 12.5px; margin-bottom: 10px; }
+  .tp-facts dl > div, .tp-bom th, .tp-bom td { padding-top: 6px; padding-bottom: 6px; font-size: 12px; }
+  .tp-text, .tp-cols ul, .tp-notes { font-size: 12.5px; line-height: 1.55; }
+  .tp-sec { margin-top: 14px; }
+  .tp-views { break-inside: avoid; page-break-inside: avoid; }
   .ref-photos { gap: 10px; }
 }
 
