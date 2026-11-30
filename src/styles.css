@@ -278,12 +278,24 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
   @page { size: A4; margin: 14mm 12mm; }
   .sheet { max-width: none; min-height: 0; }
   .sheet .sec h4 { break-after: avoid; page-break-after: avoid; }
-  .sheet .sec { break-inside: avoid; page-break-inside: avoid; }
-  .sheet .sec.ref-sec { break-inside: auto; page-break-inside: auto; }
   .sheet .table tr, .sheet li { break-inside: avoid; page-break-inside: avoid; }
   .sheet p { orphans: 3; widows: 3; }
   .sheet .ref-photos { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  /* keep every section whole, but compact so pages fill up and gaps stay small */
+  .sheet .sec { break-inside: avoid; page-break-inside: avoid; margin-top: 16px; }
+  .sheet .sec h4 { font-size: 13px; margin-bottom: 6px; }
+  .sheet .table td { padding: 6px 10px; font-size: 12.5px; }
+  .sheet .sec p, .sheet .sec li { font-size: 12.5px; line-height: 1.5; }
+  .sheet .steps li { padding: 4px 0; }
+  .sheet h1 { font-size: 28px; }
+  .sheet .steps li { break-inside: avoid; page-break-inside: avoid; }
 }
+/* Factory notes as numbered steps */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--rule); line-height: 1.6; }
+.steps li:last-child { border-bottom: 0; }
+.steps .n { font-weight: 800; color: var(--graphite-3); }
+.steps b { font-weight: 750; }
 
 /* Reference photos: whole shoe always visible, never split across pages */
 .ref-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
