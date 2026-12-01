@@ -312,3 +312,12 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .stat-label { font-size: 13px; color: var(--graphite-3); font-weight: 600; }
 .stat-value { font-size: 28px; font-weight: 750; font-variation-settings: 'wdth' 120; margin-top: 4px; letter-spacing: -.6px; }
 .stat-foot { font-size: 12.5px; color: var(--graphite-3); }
+
+/* Pipeline: which suppliers a design was sent to */
+.sent-to { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--rule); }
+.sent-to.compact { margin-top: 6px; padding-top: 6px; }
+.sent-label { font-size: 11px; font-weight: 700; color: var(--graphite-3); margin-right: 2px; }
+.sent-chip { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--rule); background: #fff; color: var(--graphite-2); white-space: nowrap; }
+.sent-chip.sent { background: var(--warn-soft); color: var(--warn); border-color: #e6d29c; }
+.sent-chip.quoted { background: var(--ok-soft); color: var(--ok); border-color: #c4d8c6; }
+.sent-chip.declined { text-decoration: line-through; color: var(--graphite-3); }

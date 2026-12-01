@@ -18,7 +18,7 @@ export default function Pipeline() {
   const cls = params.get('class') || ''
 
   useEffect(() => {
-    supabase.from('models').select('id,code,name,category,gender,season,status,classifications,uniqueness_score,hero_score,target_price,estimated_cost,images,sketch_svg,updated_at,market_fit,suppliers(name)')
+    supabase.from('models').select('id,code,name,category,gender,season,status,classifications,uniqueness_score,hero_score,target_price,estimated_cost,images,sketch_svg,updated_at,market_fit,suppliers!models_assigned_supplier_id_fkey(name),quotes(status,price_per_pair,suppliers(name))')
       .order('updated_at', { ascending: false }).then(({ data }) => { setModels(data || []); setLoading(false) })
   }, [])
 
@@ -71,6 +71,7 @@ export default function Pipeline() {
                     <div className="mcard-name">{m.name}</div>
                     <div className="small muted" style={{ marginBottom: 6 }}>{[m.category, m.gender, m.suppliers?.name].filter(Boolean).join(', ')}</div>
                     <ClassTags list={m.classifications} />
+                    <SentTo m={m} compact />
                   </Link>
                 ))}
               </div>
@@ -80,7 +81,7 @@ export default function Pipeline() {
       ) : (
         <div className="card">
           <table className="table">
-            <thead><tr><th>Code</th><th>Model</th><th>Category</th><th>Status</th><th>Classification</th><th>Supplier</th><th>Target price</th><th>Hero score</th><th>Updated</th></tr></thead>
+            <thead><tr><th>Code</th><th>Model</th><th>Category</th><th>Status</th><th>Classification</th><th>Supplier</th><th>Sent to</th><th>Target price</th><th>Hero score</th><th>Updated</th></tr></thead>
             <tbody>
               {shown.filter((m) => showDropped || m.status !== 'dropped').map((m) => (
                 <tr key={m.id} className="click" onClick={() => nav(`/models/${m.id}`)}>
@@ -90,6 +91,7 @@ export default function Pipeline() {
                   <td><StatusTag status={m.status} label={statusLabel(m.status)} /></td>
                   <td><ClassTags list={m.classifications} /></td>
                   <td>{m.suppliers?.name || '—'}</td>
+                  <td>{(m.quotes || []).length ? <SentTo m={m} compact /> : <span className="muted">—</span>}</td>
                   <td>{taka(m.target_price)}</td>
                   <td><ScoreBadge score={m.hero_score} /></td>
                   <td className="small muted">{timeAgo(m.updated_at)}</td>
@@ -133,6 +135,23 @@ function Gallery({ models }) {
   ))
 }
 
+// Which suppliers a design went to, and where each one stands
+function SentTo({ m, compact }) {
+  const qs = (m.quotes || []).filter((q) => q.suppliers?.name)
+  if (!qs.length) return null
+  const order = { quoted: 0, sent: 1, declined: 2 }
+  return (
+    <div className={`sent-to${compact ? ' compact' : ''}`}>
+      <span className="sent-label">Sent to</span>
+      {[...qs].sort((a, b) => order[a.status] - order[b.status]).map((q, k) => (
+        <span key={k} className={`sent-chip ${q.status}`} title={q.status === 'sent' ? 'Waiting for quote' : q.status === 'declined' ? 'Declined' : 'Quoted'}>
+          {q.suppliers.name}{q.status === 'quoted' && q.price_per_pair ? ` ${taka(q.price_per_pair)}` : q.status === 'sent' ? ' · waiting' : ''}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function ShoeCard({ m }) {
   const imgs = m.images || []
   const [i, setI] = useState(0)
@@ -159,6 +178,7 @@ function ShoeCard({ m }) {
         <div className="shoe-name">{m.name}</div>
         <div className="small muted">{[m.category, statusLabel(m.status), m.suppliers?.name].filter(Boolean).join(' · ')}</div>
         {m.market_fit?.launch && <div className="small shoe-launch">{m.market_fit.launch}</div>}
+        <SentTo m={m} />
       </div>
     </Link>
   )
